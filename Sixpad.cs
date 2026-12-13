@@ -1,0 +1,214 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Collections.Generic;
+using System.Web.Script.Serialization;
+
+public class Slot {
+ public string Label, Action, Value;
+ public Slot(){}
+ public Slot(string s){Label=Action=s;Value="";}
+}
+public class Page {
+ public string Name,Apps="";
+ public Slot[] Keys;
+ public Page(){}
+ public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
+}
+public class Config {
+ public bool Hardware,Automatic,Startup;
+ public List<Page> Pages=new List<Page>();
+ public static Config Create(){
+ var c=new Config();
+ c.Pages.Add(new Page("Daily","Dictate|Snip|ChatGPT|Clipboard|Explorer|Next profile|Task view|Print screen|Copy + AI|Paste plain|Downloads|Previous|Mute|Settings|Translate|Paste|Desktop|Edit keys"));
+ c.Pages.Add(new Page("AI","Copy + AI|ChatGPT|Translate|Dictate|Copy|Next profile|Copy|New tab|Paste|Clipboard|Paste plain|Previous|Select all|Browser|Snip|Undo|Redo|Edit keys"));
+ c.Pages.Add(new Page("Work","Copy|Paste|Undo|Save|Find|Next profile|Cut|Paste plain|Redo|Save as|Replace|Previous|Select all|Clipboard|Snip|Explorer|Task view|Edit keys"));
+ c.Pages.Add(new Page("Media","Prev track|Play / pause|Next track|Quieter|Louder|Next profile|Mute|Mute|Mute|Quieter|Louder|Previous|Desktop|Task view|Browser|Settings|Mute|Edit keys"));
+ return c;}
+}
+class Deck:Form {
+ [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+ [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
+ [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
+ [DllImport("user32.dll")] static extern void keybd_event(byte k,byte scan,uint flags,UIntPtr info);
+ [DllImport("user32.dll")] static extern bool ReleaseCapture();
+ [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
+ static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
+ {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|ChatGPT|Copy + AI|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
+ static JavaScriptSerializer json=new JavaScriptSerializer();
+ Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
+ Color bg=Color.FromArgb(21,25,34),muted=Color.FromArgb(167,180,201),accent=Color.FromArgb(105,235,202);
+ NotifyIcon tray; Timer tick=new Timer(); Stopwatch time=Stopwatch.StartNew();
+ bool editing,registered; IntPtr last; long check;
+ long[] down=new long[6],pending=new long[6]; bool[] held=new bool[6];
+ protected override bool ShowWithoutActivation {get{return true;}}
+ protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80;return p;}}
+ static void Validate(Config c){
+ if(c==null||c.Pages==null||c.Pages.Count<1||c.Pages.Any(p=>p==null||String.IsNullOrWhiteSpace(p.Name)||p.Keys==null||p.Keys.Length!=18||p.Keys.Any(s=>s==null||!Actions.Contains(s.Action)||String.IsNullOrWhiteSpace(s.Label))))throw new Exception("Invalid profile file.");
+ foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
+ public Deck(bool test){
+ cfg=File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
+ Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=bg;Text="Sixpad";
+ using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
+ ClientSize=new Size((int)(354*scale),(int)(254*scale));DockRight();
+ if(test)return;
+ tray=new NotifyIcon{Icon=this.Icon,Text="Sixpad",Visible=true};
+ var menu=new ContextMenuStrip();
+ menu.Items.Add("Show / hide",null,(s,e)=>{if(Visible)Hide();else Show();});
+ menu.Items.Add("Edit profiles",null,(s,e)=>Edit(0));
+ menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
+ menu.Items.Add("Exit",null,(s,e)=>Close());
+ tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
+ Shown+=(s,e)=>Bind();FormClosed+=(s,e)=>{tick.Stop();Unbind();tray.Dispose();};
+ tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
+ }
+ void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
+ void Box(Graphics g,int x,int y,int w,int h,Color c){
+ using(var path=new GraphicsPath())using(var b=new SolidBrush(c)){
+ int d=14;path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);path.AddArc(x+w-d,y+h-d,d,d,0,90);path.AddArc(x,y+h-d,d,d,90,90);path.CloseFigure();g.FillPath(b,path);}}
+ void Txt(Graphics g,string s,int x,int y,int w,int size,Color c,bool bold=false,bool center=false){
+ using(var f=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
+ using(var b=new SolidBrush(c))using(var fmt=new StringFormat{Alignment=center?StringAlignment.Center:StringAlignment.Near,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+ g.DrawString(s,f,b,new RectangleF(x,y,w,22),fmt);}
+ void Draw(Graphics g){
+ g.Clear(bg);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+ var p=cfg.Pages[page];var tile=Color.FromArgb(38,45,60);
+ g.DrawIcon(Icon,new Rectangle(10,9,24,24));
+ Txt(g,"Sixpad",39,10,75,16,Color.White,true);
+ Txt(g,"‹",112,9,24,21,muted,true,true);Txt(g,p.Name,137,10,104,14,accent,true,true);Txt(g,"›",242,9,24,21,muted,true,true);
+ Txt(g,"Edit",270,10,45,13,muted,true,true);Txt(g,"–",317,9,26,18,muted,true,true);
+ string[] labels={"Tap","Double tap","Hold"};
+ for(int i=0;i<3;i++){int x=12+i*112;Box(g,x,43,106,28,i==mode?accent:tile);Txt(g,labels[i],x,46,106,12,i==mode?bg:muted,true,true);}
+ for(int i=0;i<6;i++){int x=12+i%3*112,y=80+i/3*70;
+ Box(g,x,y,106,63,i==flash?Color.FromArgb(34,103,91):i==hover?Color.FromArgb(55,67,86):tile);
+ Txt(g,"0"+(i+1),x+8,y+1,36,11,accent,true);
+ Txt(g,p.Keys[i+6*mode].Label,x+3,y+25,100,14,Color.White,true,true);}
+ Txt(g,registered?"F13–F18 enabled":"Virtual keys",13,224,130,12,muted);
+ Txt(g,cfg.Automatic?"Auto profiles on":"Right-click a key to edit",142,224,198,12,muted,false,true);
+ }
+ protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}
+ int Hit(int x,int y){x-=12;y-=80;return x>=0&&y>=0&&x<336&&y<140&&x%112<106&&y%70<63?x/112+3*(y/70):-1;}
+ protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/scale),(int)(e.Y/scale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0?Cursors.Hand:Cursors.Default;}
+ protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();}
+ protected override void OnMouseDown(MouseEventArgs e){
+ int x=(int)(e.X/scale),y=(int)(e.Y/scale),i=Hit(x,y);
+ if(i>=0){if(e.Button==MouseButtons.Right)Edit(i+6*mode);else if(e.Button==MouseButtons.Left)Fire(i+6*mode);}
+ else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
+ else if(y<73&&x>=12&&x<348){mode=(x-12)/112;Invalidate();}}
+ void Change(int n){page=(n+cfg.Pages.Count)%cfg.Pages.Count;flash=-1;Invalidate();}
+ void Unbind(){for(int i=0;i<6;i++){if(registered)UnregisterHotKey(Handle,100+i);down[i]=pending[i]=0;held[i]=false;}registered=false;}
+ void Bind(){Unbind();if(cfg.Hardware){for(int i=0;i<6;i++)if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
+ for(int j=0;j<i;j++)UnregisterHotKey(Handle,100+j);MessageBox.Show("F13–F18 are unavailable. Virtual keys remain active.");return;}registered=true;}Invalidate();}
+ protected override void WndProc(ref Message m){
+ if(m.Msg==0x312&&registered){int i=m.WParam.ToInt32()-100;if(i>=0&&i<6&&down[i]==0)down[i]=time.ElapsedMilliseconds+1;}
+ base.WndProc(ref m);}
+ void UpdateKeys(){
+ if(editing)return;long now=time.ElapsedMilliseconds;
+ if(flash>=0&&now>=until){flash=-1;Invalidate();}
+ if(registered)for(int i=0;i<6;i++){
+ if(down[i]>0){
+ if((GetAsyncKeyState(i+124)&32768)==0){down[i]=0;
+ if(held[i])held[i]=false;else if(pending[i]>0){pending[i]=0;Fire(i+6);}else pending[i]=now+275;}
+ else if(!held[i]&&now-down[i]>=520){held[i]=true;pending[i]=0;Fire(i+12);}}
+ else if(pending[i]>0&&now>=pending[i]){pending[i]=0;Fire(i);}}
+ if(cfg.Automatic&&now>check&&!down.Any(t=>t!=0)&&!pending.Any(t=>t!=0)){check=now+350;var h=GetForegroundWindow();if(h==last)return;last=h;uint pid;GetWindowThreadProcessId(h,out pid);
+ try{using(var proc=Process.GetProcessById((int)pid)){string name=proc.ProcessName;int n=cfg.Pages.FindIndex(p=>(p.Apps??"").Split(',').Any(a=>String.Equals(a.Trim(),name,StringComparison.OrdinalIgnoreCase)));if(n>=0)Change(n);}}catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}}
+ }
+ static int[] Parse(string v){var keys=v.Split('+').Select(a=>{string k=a.Trim().ToUpperInvariant();if(k=="CTRL")return 17;if(k=="ALT")return 18;if(k=="SHIFT")return 16;if(k=="WIN")return 91;
+ Keys key;if(!Enum.TryParse<Keys>(k,true,out key)||!Enum.IsDefined(typeof(Keys),key)||(int)key<8||(int)key>254||k.Contains(",")||char.IsDigit(k[0]))throw new Exception("Use key names such as Ctrl+Shift+S or Win+D1.");return (int)key;}).ToArray();
+ if(keys.Length>5||keys.Distinct().Count()!=keys.Length||keys.Any(k=>k>=124&&k<=129))throw new Exception("Use up to five distinct keys. F13–F18 are reserved.");return keys;}
+ static void Chord(int[] keys){foreach(int k in keys)keybd_event((byte)k,0,k>=166?1u:0u,UIntPtr.Zero);foreach(int k in keys.Reverse())keybd_event((byte)k,0,k>=166?3u:2u,UIntPtr.Zero);}
+ static void CheckSlot(Slot s){Uri u;
+ if(s.Action=="Shortcut")Parse(s.Value);
+ if(s.Action=="Website"&&(!Uri.TryCreate(s.Value,UriKind.Absolute,out u)||(u.Scheme!="https"&&u.Scheme!="http")))throw new Exception("Enter a full https:// address.");
+ if(s.Action=="Launch app"&&(!Path.IsPathRooted(s.Value)||!File.Exists(s.Value)||!s.Value.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)))throw new Exception("Choose an existing .exe file.");}
+ void Fire(int i){
+ var s=cfg.Pages[page].Keys[i];flash=i%6;until=time.ElapsedMilliseconds+240;Invalidate();
+ try{CheckSlot(s);if(Commands.ContainsKey(s.Action)){Chord(Commands[s.Action]);return;}
+ switch(s.Action){
+ case "Next profile":Change(page+1);break;case "Previous":Change(page-1);break;case "Edit keys":Edit(i);break;
+ case "Copy + AI":Chord(Commands["Copy"]);System.Threading.Thread.Sleep(120);goto case "ChatGPT";
+ case "ChatGPT":Process.Start("https://chatgpt.com/");break;
+ case "Translate":Process.Start("https://translate.google.com/");break;
+ case "Browser":Process.Start("https://www.google.com/");break;
+ case "Downloads":Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));break;
+ case "Shortcut":Chord(Parse(s.Value));break;
+ case "Website":case "Launch app":Process.Start(s.Value);break;
+ case "Type text":SendKeys.SendWait(String.Concat(s.Value.Select(ch=>"+^%~(){}[]".Contains(ch)?"{"+ch+"}":ch.ToString())));break;}
+ }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}}
+ static T Add<T>(Form f,T c,int x,int y,int w,int h) where T:Control{c.SetBounds(x,y,w,h);f.Controls.Add(c);return c;}
+ static void LabelAt(Form f,string t,int x,int y,int w){Add(f,new Label{Text=t},x,y,w,23);}
+ static ComboBox ListAt(Form f,int x,int y,int w,string[] choices){var b=Add(f,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},x,y,w,30);b.Items.AddRange(choices);return b;}
+ void Edit(int start){
+ if(editing)return;editing=true;Unbind();Hide();
+ try{var c=json.Deserialize<Config>(json.Serialize(cfg));
+ using(var f=new Form{Icon=this.Icon,Text="Sixpad   /   Profiles and keys",StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),ClientSize=new Size(572,513),BackColor=Color.White,TopMost=true}){
+ LabelAt(f,"Profile",20,16,150);var profiles=ListAt(f,20,40,185,c.Pages.Select(item=>item.Name).ToArray());
+ var add=Add(f,new Button{Text="+ Duplicate"},212,38,116,31);
+ LabelAt(f,"Profile name",340,16,200);var name=Add(f,new TextBox{MaxLength=16},340,40,210,28);
+ LabelAt(f,"Switch to this profile for these apps (e.g. excel, code, chrome)",20,82,535);
+ var apps=Add(f,new TextBox(),20,106,530,28);
+ LabelAt(f,"Button and gesture",20,152,180);var list=Add(f,new ListBox{IntegralHeight=false},20,177,177,194);
+ for(int j=0;j<18;j++)list.Items.Add("Key "+(j%6+1)+"    /    "+new[]{"Tap","Double tap","Hold"}[j/6]);
+ LabelAt(f,"Action",214,152,130);var action=ListAt(f,214,177,336,Actions);
+ LabelAt(f,"Button label",214,213,200);var label=Add(f,new TextBox{MaxLength=24},214,237,336,27);
+ var hint=Add(f,new Label(),214,276,336,23);var val=Add(f,new TextBox(),214,302,336,27);
+ var browse=Add(f,new Button{Text="Choose application…"},214,335,180,31);
+ var auto=Add(f,new CheckBox{Text="Auto profiles",Checked=c.Automatic},20,385,146,30);
+ var hw=Add(f,new CheckBox{Text="Enable F13–F18",Checked=c.Hardware},182,385,168,30);
+ var startup=Add(f,new CheckBox{Text="Start with Windows",Checked=c.Startup},360,385,193,30);
+ LabelAt(f,"Physical keys require the keypad to send F13 through F18 in order.",20,420,536);
+ var save=Add(f,new Button{Text="Save changes"},293,458,136,36);
+ var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
+ bool busy=false;Page p=null;Slot slot=null;
+ Action refresh=()=>{busy=true;slot=p.Keys[list.SelectedIndex];action.SelectedItem=slot.Action;label.Text=slot.Label;val.Text=slot.Value;
+ string a=slot.Action;hint.Text=a=="Shortcut"?"Shortcut (e.g. Ctrl+Shift+S)":a=="Launch app"?"Application path":a=="Website"?"Website address":a=="Type text"?"Plain text (stored in profiles.json)":"";
+ val.Visible=hint.Text!="";browse.Visible=a=="Launch app";busy=false;};
+ profiles.SelectedIndexChanged+=(s,e)=>{if(busy)return;p=c.Pages[profiles.SelectedIndex];name.Text=p.Name;apps.Text=p.Apps;if(list.SelectedIndex<0)list.SelectedIndex=start;refresh();};
+ list.SelectedIndexChanged+=(s,e)=>refresh();
+ name.TextChanged+=(s,e)=>{p.Name=name.Text;busy=true;profiles.Items[profiles.SelectedIndex]=name.Text;busy=false;};
+ apps.TextChanged+=(s,e)=>p.Apps=apps.Text;
+ label.TextChanged+=(s,e)=>{if(!busy)slot.Label=label.Text;};
+ val.TextChanged+=(s,e)=>{if(!busy)slot.Value=val.Text;};
+ action.SelectedIndexChanged+=(s,e)=>{if(busy)return;slot.Label=slot.Action=action.Text;slot.Value="";refresh();};
+ browse.Click+=(s,e)=>{using(var d=new OpenFileDialog{Filter="Applications|*.exe"})if(d.ShowDialog(f)==DialogResult.OK)val.Text=d.FileName;};
+ add.Click+=(s,e)=>{var q=json.Deserialize<Page>(json.Serialize(p));q.Name="Profile "+(c.Pages.Count+1);q.Apps="";c.Pages.Add(q);profiles.Items.Add(q.Name);profiles.SelectedIndex=c.Pages.Count-1;};
+ save.Click+=(s,e)=>{try{
+ c.Automatic=auto.Checked;c.Hardware=hw.Checked;c.Startup=startup.Checked;
+ foreach(var q in c.Pages)for(int j=0;j<18;j++)try{CheckSlot(q.Keys[j]);}catch{profiles.SelectedIndex=c.Pages.IndexOf(q);list.SelectedIndex=j;throw;}
+ Validate(c);
+ string tmp=file+".tmp";File.WriteAllText(tmp,json.Serialize(c));
+ if(c.Startup!=cfg.Startup)using(var k=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
+ if(c.Startup)k.SetValue("Sixpad","\""+Application.ExecutablePath+"\"");else k.DeleteValue("Sixpad",false);}
+ if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
+ cfg=c;page=profiles.SelectedIndex;last=IntPtr.Zero;f.Close();
+ }catch(Exception err){MessageBox.Show(f,err.Message,"Check your settings");}};
+ profiles.SelectedIndex=page;f.Scale(new SizeF(scale,scale));f.ShowDialog();}
+ }finally{editing=false;Show();Bind();Invalidate();}}
+ [STAThread]static int Main(string[] args){
+ SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+ bool test=args.Length>0&&args[0]=="--test";
+ try{using(var mutex=new System.Threading.Mutex(false,"Local\\SixpadDesktop_v1")){
+ if(!test&&!mutex.WaitOne(0))return 0;
+ using(var d=new Deck(test)){
+ if(test){
+ var copy=json.Deserialize<Config>(json.Serialize(d.cfg));Validate(copy);
+ if(Parse("Ctrl+Shift+S")[2]!=83)throw new Exception("Shortcut");
+ for(int n=0;n<6;n++)if(d.Hit(60+112*(n%3),111+70*(n/3))!=n)throw new Exception("Hit test");
+ for(int n=0;n<copy.Pages.Count;n++){d.Change(n);for(int m=0;m<3;m++){d.mode=m;using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==0&&m==0)b.Save(args[1]);}}}
+ return 0;}
+ Application.Run(d);}}
+ return 0;}catch(Exception e){if(test)File.WriteAllText("work/test-error.txt",e.ToString());else MessageBox.Show(e.Message,"Sixpad");return 1;}}
+}
+
+
