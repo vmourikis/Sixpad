@@ -21,7 +21,7 @@ public class Page {
  public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
 }
 public class Config {
- public bool Hardware,Automatic,Startup;
+ public PadMapping Pad; public bool Hardware,Automatic,Startup;
  public List<Page> Pages=new List<Page>();
  public static Config Create(){
  var c=new Config();
@@ -31,7 +31,7 @@ public class Config {
  c.Pages.Add(new Page("Media","Prev track|Play / pause|Next track|Quieter|Louder|Next profile|Mute|Mute|Mute|Quieter|Louder|Previous|Desktop|Task view|Browser|Settings|Mute|Edit keys"));
  return c;}
 }
-class Deck:Form {
+partial class Deck:Form {
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -55,21 +55,21 @@ class Deck:Form {
  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80;return p;}}
  static void Validate(Config c){
  if(c==null||c.Pages==null||c.Pages.Count<1||c.Pages.Any(p=>p==null||String.IsNullOrWhiteSpace(p.Name)||p.Keys==null||p.Keys.Length!=18||p.Keys.Any(s=>s==null||!Actions.Contains(s.Action)||String.IsNullOrWhiteSpace(s.Label))))throw new Exception("Invalid profile file.");
- foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
+ if(c.Pad!=null && !c.Pad.Valid())throw new Exception("Invalid keypad mapping."); foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
  public Deck(bool test){
- cfg=File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
+ cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=bg;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
  ClientSize=new Size((int)(354*scale),(int)(254*scale));DockRight();
- if(test)return;
+ if(test){listening=KeyboardInput.Listen(Handle);if(listening)KeyboardInput.Listen(IntPtr.Zero);return;}
  tray=new NotifyIcon{Icon=this.Icon,Text="Sixpad",Visible=true};
  var menu=new ContextMenuStrip();
  menu.Items.Add("Show / hide",null,(s,e)=>{if(Visible)Hide();else Show();});
- menu.Items.Add("Edit profiles",null,(s,e)=>Edit(0));
+ menu.Items.Add("Set up keypad",null,(s,e)=>SetupPad()); menu.Items.Add("Edit profiles",null,(s,e)=>Edit(0));
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
- Shown+=(s,e)=>Bind();FormClosed+=(s,e)=>{tick.Stop();Unbind();tray.Dispose();};
+ Shown+=(s,e)=>{listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
  tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
  }
  void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
@@ -93,32 +93,34 @@ class Deck:Form {
  Box(g,x,y,106,63,i==flash?Color.FromArgb(34,103,91):i==hover?Color.FromArgb(55,67,86):tile);
  Txt(g,"0"+(i+1),x+8,y+1,36,11,accent,true);
  Txt(g,p.Keys[i+6*mode].Label,x+3,y+25,100,14,Color.White,true,true);}
- Txt(g,registered?"F13–F18 enabled":"Virtual keys",13,224,130,12,muted);
- Txt(g,cfg.Automatic?"Auto profiles on":"Right-click a key to edit",142,224,198,12,muted,false,true);
+ Txt(g,PadStatus,13,224,130,12,muted);
+ Txt(g,"Set up keypad  ›",194,224,150,13,accent,true,true);
  }
  protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}
  int Hit(int x,int y){x-=12;y-=80;return x>=0&&y>=0&&x<336&&y<140&&x%112<106&&y%70<63?x/112+3*(y/70):-1;}
- protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/scale),(int)(e.Y/scale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0?Cursors.Hand:Cursors.Default;}
+ protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/scale),(int)(e.Y/scale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0 || (e.Y/scale>=218 && e.X/scale>=194)?Cursors.Hand:Cursors.Default;}
  protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();}
  protected override void OnMouseDown(MouseEventArgs e){
  int x=(int)(e.X/scale),y=(int)(e.Y/scale),i=Hit(x,y);
  if(i>=0){if(e.Button==MouseButtons.Right)Edit(i+6*mode);else if(e.Button==MouseButtons.Left)Fire(i+6*mode);}
- else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
+ else if(y>=218 && x>=194)SetupPad(); else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
  else if(y<73&&x>=12&&x<348){mode=(x-12)/112;Invalidate();}}
  void Change(int n){page=(n+cfg.Pages.Count)%cfg.Pages.Count;flash=-1;Invalidate();}
  void Unbind(){for(int i=0;i<6;i++){if(registered)UnregisterHotKey(Handle,100+i);down[i]=pending[i]=0;held[i]=false;}registered=false;}
- void Bind(){Unbind();if(cfg.Hardware){for(int i=0;i<6;i++)if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
+ void Bind(){Unbind();if(listening)Detect(IntPtr.Zero);if(cfg.Hardware){for(int i=0;i<6;i++)if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
  for(int j=0;j<i;j++)UnregisterHotKey(Handle,100+j);MessageBox.Show("F13–F18 are unavailable. Virtual keys remain active.");return;}registered=true;}Invalidate();}
  protected override void WndProc(ref Message m){
+ if(listening && m.Msg==0xFE)Detect(m.WParam.ToInt32()==1 ? m.LParam : IntPtr.Zero);
+ if(listening && m.Msg==0xFF && (setup!=null || activePad!=IntPtr.Zero)){KeyboardInput.Packet key;if(KeyboardInput.Read(m.LParam,out key))RawKey(key);}
  if(m.Msg==0x312&&registered){int i=m.WParam.ToInt32()-100;if(i>=0&&i<6&&down[i]==0)down[i]=time.ElapsedMilliseconds+1;}
  base.WndProc(ref m);}
  void UpdateKeys(){
  if(editing)return;long now=time.ElapsedMilliseconds;
  if(flash>=0&&now>=until){flash=-1;Invalidate();}
- if(registered)for(int i=0;i<6;i++){
+ if(registered || activePad!=IntPtr.Zero)for(int i=0;i<6;i++){
  if(down[i]>0){
- if((GetAsyncKeyState(i+124)&32768)==0){down[i]=0;
- if(held[i])held[i]=false;else if(pending[i]>0){pending[i]=0;Fire(i+6);}else pending[i]=now+275;}
+ if(pending[i]!=0 && now>pending[i]){pending[i]=0;Fire(i);if(down[i]==0)continue;}
+ if(registered && (GetAsyncKeyState(i+124)&32768)==0)ReleaseButton(i,now);
  else if(!held[i]&&now-down[i]>=520){held[i]=true;pending[i]=0;Fire(i+12);}}
  else if(pending[i]>0&&now>=pending[i]){pending[i]=0;Fire(i);}}
  if(cfg.Automatic&&now>check&&!down.Any(t=>t!=0)&&!pending.Any(t=>t!=0)){check=now+350;var h=GetForegroundWindow();if(h==last)return;last=h;uint pid;GetWindowThreadProcessId(h,out pid);
@@ -149,6 +151,9 @@ class Deck:Form {
  static T Add<T>(Form f,T c,int x,int y,int w,int h) where T:Control{c.SetBounds(x,y,w,h);f.Controls.Add(c);return c;}
  static void LabelAt(Form f,string t,int x,int y,int w){Add(f,new Label{Text=t},x,y,w,23);}
  static ComboBox ListAt(Form f,int x,int y,int w,string[] choices){var b=Add(f,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},x,y,w,30);b.Items.AddRange(choices);return b;}
+ static void WriteSettings(Config c){
+ string tmp=file+".tmp";File.WriteAllText(tmp,json.Serialize(c));
+ if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);}
  void Edit(int start){
  if(editing)return;editing=true;Unbind();Hide();
  try{var c=json.Deserialize<Config>(json.Serialize(cfg));
@@ -167,7 +172,7 @@ class Deck:Form {
  var auto=Add(f,new CheckBox{Text="Auto profiles",Checked=c.Automatic},20,385,146,30);
  var hw=Add(f,new CheckBox{Text="Enable F13–F18",Checked=c.Hardware},182,385,168,30);
  var startup=Add(f,new CheckBox{Text="Start with Windows",Checked=c.Startup},360,385,193,30);
- LabelAt(f,"Physical keys require the keypad to send F13 through F18 in order.",20,420,536);
+ LabelAt(f,"Global F13–F18 overrides learned keypad. Use Set up keypad to learn.",20,420,536);
  var save=Add(f,new Button{Text="Save changes"},293,458,136,36);
  var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
  bool busy=false;Page p=null;Slot slot=null;
@@ -187,10 +192,10 @@ class Deck:Form {
  c.Automatic=auto.Checked;c.Hardware=hw.Checked;c.Startup=startup.Checked;
  foreach(var q in c.Pages)for(int j=0;j<18;j++)try{CheckSlot(q.Keys[j]);}catch{profiles.SelectedIndex=c.Pages.IndexOf(q);list.SelectedIndex=j;throw;}
  Validate(c);
- string tmp=file+".tmp";File.WriteAllText(tmp,json.Serialize(c));
+
  if(c.Startup!=cfg.Startup)using(var k=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
  if(c.Startup)k.SetValue("Sixpad","\""+Application.ExecutablePath+"\"");else k.DeleteValue("Sixpad",false);}
- if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
+ WriteSettings(c);
  cfg=c;page=profiles.SelectedIndex;last=IntPtr.Zero;f.Close();
  }catch(Exception err){MessageBox.Show(f,err.Message,"Check your settings");}};
  profiles.SelectedIndex=page;f.Scale(new SizeF(scale,scale));f.ShowDialog();}
@@ -208,7 +213,5 @@ class Deck:Form {
  for(int n=0;n<copy.Pages.Count;n++){d.Change(n);for(int m=0;m<3;m++){d.mode=m;using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==0&&m==0)b.Save(args[1]);}}}
  return 0;}
  Application.Run(d);}}
- return 0;}catch(Exception e){if(test)File.WriteAllText("work/test-error.txt",e.ToString());else MessageBox.Show(e.Message,"Sixpad");return 1;}}
+ return 0;}catch(Exception e){if(test)Console.Error.WriteLine(e);else MessageBox.Show(e.Message,"Sixpad");return 1;}}
 }
-
-

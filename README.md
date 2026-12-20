@@ -1,6 +1,6 @@
 # Sixpad
 
-A floating Windows shortcut guide for a six-key macro pad. Click a button to use it with the foreground app, or connect a keypad configured to send F13 through F18.
+A floating Windows shortcut guide for a six-key macro pad. Click a button to use it with the foreground app, or learn six distinct keyboard keys from a connected keypad.
 
 ![Sixpad showing the Daily profile](Sixpad.png)
 
@@ -17,6 +17,21 @@ On Windows with the .NET Framework 4.x compiler, run `build.cmd` from the reposi
 - Copy + AI copies the selection and opens ChatGPT. Paste and send manually.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
 
-## Hardware
+## Connect a keypad
 
-Physical input is optional and has not been tested with the intended device. Enable F13–F18 only after configuring the keypad to send those keys in reading order. These hotkeys are global and shared across keyboards. Sixpad does not flash device firmware. Double taps have a 275 ms window and holds trigger after about 520 ms.
+1. Click **Set up keypad** on the floating window or in the tray menu.
+2. Plug in your keypad. The wizard selects the newly connected keyboard interface. If already plugged in, choose its ID or unplug and reconnect it. Some USB devices expose several interfaces. If no press registers, try the other matching entry.
+3. Click **Start learning**. Press and release each highlighted button once, left to right across the top row, then the bottom row.
+4. Review the labels and click **Save keys**. This switches off the global F13–F18 option. The saved device reconnects automatically when Windows reports the same device path. Changing USB ports may require learning again.
+
+![Example setup using simulated key presses](Setup.png)
+
+Sixpad uses Windows Raw Input. It matches one keyboard interface and six key codes locally in profiles.json. Other keyboards cannot trigger learned mappings. **The original keystroke still reaches the foreground app.** Prefer unused single keys such as F13 through F18. Avoid shortcuts, typed macros and keys that perform unwanted actions. If buttons send identical codes, reassign them using the device's configuration utility first. Media-only HID controls and rotary input are outside this wizard's scope.
+
+Double taps have a 275 ms window. Holds need a sustained key-down signal for about 520 ms. Devices sending instant presses may support taps only. Physical compatibility with the intended keypad remains unverified.
+
+Use **Forget keypad** to remove the mapping. The optional **Enable F13–F18** setting in Edit overrides device-specific learning and uses global hotkeys from any keyboard.
+
+## Tests
+
+Run `test.cmd` to check Raw Input registration and enumeration, simulate setup, verify mapping serialization and test gestures and reconnection. It writes a sample wizard image to setup-test.png. The tests use synthetic key data and do not send keystrokes to other apps.

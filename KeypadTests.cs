@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+partial class SetupForm {
+    internal void Exercise(List<KeyboardInput.Keyboard> devices,string preview) {
+        RefreshList(devices,devices[1].Handle);
+        Deck.Check(Selected==devices[1],"automatic selection");
+        ResetCapture(true);
+        var key=new KeyboardInput.Packet{Handle=devices[0].Handle,Scan=1,Key=124};
+        CaptureKey(key); key.Flags=1; CaptureKey(key);
+        Deck.Check(codes.Count==0,"other keyboard ignored");
+        key.Handle=devices[1].Handle;
+        for(int i=0;i<6;i++) {
+            key.Scan=(ushort)(i+1); key.Key=(ushort)(124+i);
+            key.Flags=0; CaptureKey(key); CaptureKey(key);
+            key.Flags=1; CaptureKey(key);
+            if(i==0){ key.Flags=0; CaptureKey(key); key.Flags=1; CaptureKey(key); }
+            Deck.Check(codes.Count==i+1,"unique releases");
+            if(i==2) using(var bmp=new Bitmap(Width,Height)) {
+                DrawToBitmap(bmp,new Rectangle(0,0,Width,Height));
+                bmp.Save(preview);
+            }
+        }
+        Deck.Check(save.Enabled,"ready to save");
+        var mapping=new PadMapping{Path=Selected.Path,Codes=codes.ToArray()};
+        RefreshList(devices.Take(1).ToList(),IntPtr.Zero);
+        Deck.Check(!save.Enabled && codes.Count==0,"disconnect during setup");
+        Finish(mapping);
+    }
+}
+
+partial class Deck {
+    internal static void Check(bool success,string label) { if(!success) throw new Exception(label); }
+    [STAThread] public static void TestPad() {
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        using(var d=new Deck(true)) {
+            var devices=new List<KeyboardInput.Keyboard>{
+                new KeyboardInput.Keyboard{Handle=(IntPtr)1,Path="Other"},
+                new KeyboardInput.Keyboard{Handle=(IntPtr)2,Path="HID#VID_1234&PID_5678#Test pad"}};
+            Check(KeyboardInput.Listen(d.Handle),"Raw Input registration");
+            try { Console.WriteLine("Keyboard interfaces found: "+KeyboardInput.Connected().Count); }
+            finally { KeyboardInput.Listen(IntPtr.Zero); }
+            using(var wizard=new SetupForm(d.Icon,d.scale,null,p=>d.cfg.Pad=p)) {
+                wizard.ShowInTaskbar=false; wizard.Opacity=0; wizard.Show(); wizard.Exercise(devices,"setup-test.png");
+            }
+            Validate(d.cfg);
+            d.cfg=json.Deserialize<Config>(json.Serialize(d.cfg));
+            Validate(d.cfg);
+            d.SelectPad(d.cfg.Pad.Find(devices));
+            Check(d.activePad==(IntPtr)2,"restored selection");
+            var key=new KeyboardInput.Packet{Handle=(IntPtr)1,Scan=1,Key=124};
+            d.RawKey(key); Check(d.down[0]==0,"unselected keyboard");
+            key.Handle=(IntPtr)2;
+            for(int i=0;i<18;i++)d.cfg.Pages[0].Keys[i].Action="Disabled";
+            d.cfg.Pages[0].Keys[0].Action="Next profile";
+            d.cfg.Pages[0].Keys[6].Action="Previous";
+            d.cfg.Pages[0].Keys[12].Action="Next profile";
+            Action tap=()=>{key.Flags=0;d.RawKey(key);key.Flags=1;d.RawKey(key);};
+            tap(); Check(d.pending[0]>0,"tap queued");
+            d.pending[0]=1; d.UpdateKeys(); Check(d.page==1,"tap");
+            d.Change(0);tap();tap();Check(d.page==3,"double tap");
+            d.Change(0);key.Flags=0;d.RawKey(key);
+            System.Threading.Thread.Sleep(550);d.UpdateKeys();Check(d.page==1,"hold");
+            key.Flags=1;d.RawKey(key);Check(d.pending[0]==0,"hold release");
+            tap();d.SelectPad(IntPtr.Zero);Check(d.pending[0]==0,"disconnect cancels tap");
+            devices[1].Handle=(IntPtr)3;d.SelectPad(d.cfg.Pad.Find(devices));
+            Check(d.activePad==(IntPtr)3,"reconnect");
+            Console.WriteLine("Keypad tests passed");
+        }
+    }
+}
+class RunTests { [STAThread] static void Main(){ Deck.TestPad(); } }

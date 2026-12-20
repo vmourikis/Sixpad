@@ -2,3 +2,4 @@ profiles.json*
 *.exe
 *.pdb
 .vs/
+setup-test.png
