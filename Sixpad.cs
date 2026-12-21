@@ -159,6 +159,7 @@ partial class Deck:Form {
    customAccent.Checked=cfg.AccentArgb!=0;
  };
  menu.Items.Add(themes);
+ menu.Items.Add("Keypad RGB…",null,(s,e)=>EditLighting());
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();

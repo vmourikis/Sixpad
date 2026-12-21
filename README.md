@@ -54,6 +54,20 @@ Use **Forget keypad** to remove the mapping. The optional **Enable F13–F18** s
 
 For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob switches profiles (F19–F21)**. Rotation cycles through profiles and pressing cycles through the three gesture previews. Use **Reverse knob direction** if the physical rotation is reversed.
 
+## Physical keypad RGB
+
+RGB editing currently supports the G-LRA k6_n1 (USB VID:PID `36AE:246F`).
+
+1. Connect the keypad over USB and close its vendor configurator.
+2. Right-click the Sixpad tray icon and choose **Keypad RGB**.
+3. Click any of the six swatches to choose that key's color, choose **All keys** to set them together, or **Match app theme** to copy the current accent color.
+4. Choose brightness from 1 to 4, then click **Apply colors**. Sixpad writes Custom mode and checks the device's readback.
+5. Use **Turn off** to extinguish the LEDs. Apply colors again to enable lighting.
+
+Lighting changes are stored on the keypad. The six button assignments and knob mapping are preserved. Other keypad models require their own verified lighting layout and protocol.
+
+![Sixpad physical RGB editor](RGB.png)
+
 ## Tests
 
 Run `test.cmd` to check Raw Input registration and enumeration, simulate setup, verify mapping serialization and test gestures and reconnection. It writes a sample wizard image to setup-test.png. The tests use synthetic key data and do not send keystrokes to other apps.
