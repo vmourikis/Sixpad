@@ -21,7 +21,7 @@ public class Page {
  public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
 }
 public class Config {
- public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
+ public int OpacityPercent=80; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
  public List<Page> Pages=new List<Page>();
  public static Config Create(){
  var c=new Config();
@@ -58,19 +58,48 @@ partial class Deck:Form {
  if(c.Pad!=null && !c.Pad.Valid())throw new Exception("Invalid keypad mapping."); foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
  public Deck(bool test){
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
+ cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=bg;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
  ClientSize=new Size((int)(354*scale),(int)(254*scale));DockRight();
+ Opacity=cfg.OpacityPercent/100.0;
  if(test){listening=KeyboardInput.Listen(Handle);if(listening)KeyboardInput.Listen(IntPtr.Zero);return;}
  tray=new NotifyIcon{Icon=this.Icon,Text="Sixpad",Visible=true};
  var menu=new ContextMenuStrip();
  menu.Items.Add("Show / hide",null,(s,e)=>{if(Visible)Hide();else Show();});
  menu.Items.Add("Set up keypad",null,(s,e)=>SetupPad()); menu.Items.Add("Edit profiles",null,(s,e)=>Edit(0));
+ var transparency=new ToolStripMenuItem("Window opacity");
+ foreach(int percent in new[]{40,60,80,90,100}){
+   var item=new ToolStripMenuItem(percent==100?"100% (solid)":percent+"%") {Tag=percent};
+   item.Click+=(sender,e)=>SetWindowOpacity((int)((ToolStripMenuItem)sender).Tag);
+   transparency.DropDownItems.Add(item);
+ }
+ transparency.DropDownOpening+=(sender,e)=>{
+   foreach(ToolStripMenuItem item in transparency.DropDownItems)
+     item.Checked=(int)item.Tag==cfg.OpacityPercent;
+ };
+ menu.Items.Add(transparency);
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
  Shown+=(s,e)=>{listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
  tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
+ }
+ static int ClampOpacity(int percent){return Math.Max(40,Math.Min(100,percent));}
+ void SetWindowOpacity(int percent){
+   if(editing)return;
+   try{
+     var next=json.Deserialize<Config>(json.Serialize(cfg));
+     next.OpacityPercent=ClampOpacity(percent);
+     WriteSettings(next);
+     cfg=next;
+     var previousHandle=Handle;
+     Opacity=cfg.OpacityPercent/100.0;
+     if(Handle!=previousHandle){
+       listening=KeyboardInput.Listen(Handle);
+       Bind();
+     }
+   }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
  }
  void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
  void Box(Graphics g,int x,int y,int w,int h,Color c){

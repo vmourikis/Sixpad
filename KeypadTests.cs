@@ -38,6 +38,9 @@ partial class Deck {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         using(var d=new Deck(true)) {
+            Check(d.cfg.OpacityPercent==80 && Math.Abs(d.Opacity-0.8)<0.001,"default window opacity");
+            Check(json.Deserialize<Config>("{}").OpacityPercent==80,"legacy opacity default");
+            Check(ClampOpacity(0)==40 && ClampOpacity(140)==100 && ClampOpacity(60)==60,"opacity bounds");
             var devices=new List<KeyboardInput.Keyboard>{
                 new KeyboardInput.Keyboard{Handle=(IntPtr)1,Path="Other"},
                 new KeyboardInput.Keyboard{Handle=(IntPtr)2,Path="HID#VID_1234&PID_5678#Test pad"}};
