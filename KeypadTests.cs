@@ -54,6 +54,10 @@ partial class Deck {
                     Check(GuidePalette.Contrast(colors.SelectedText,colors.Accent)>=4.5,"selected text contrast "+theme);
                 }
             }
+            Check(d.cfg.Pages.Count==2 && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
+            Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||k.Action=="Dictate"),"no ordinary shortcuts in default profiles");
+            Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
+            Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
             var originalSize=d.ClientSize;
             var originalScale=d.GuideScale;
             d.cfg.SizePercent=75;d.ResizeGuide();
@@ -86,7 +90,7 @@ partial class Deck {
             Action tap=()=>{key.Flags=0;d.RawKey(key);key.Flags=1;d.RawKey(key);};
             tap(); Check(d.pending[0]>0,"tap queued");
             d.pending[0]=1; d.UpdateKeys(); Check(d.page==1,"tap");
-            d.Change(0);tap();tap();Check(d.page==3,"double tap");
+            d.Change(0);tap();tap();Check(d.page==d.cfg.Pages.Count-1,"double tap");
             d.Change(0);key.Flags=0;d.RawKey(key);
             System.Threading.Thread.Sleep(550);d.UpdateKeys();Check(d.page==1,"hold");
             key.Flags=1;d.RawKey(key);Check(d.pending[0]==0,"hold release");
@@ -95,7 +99,7 @@ partial class Deck {
             Check(d.activePad==(IntPtr)3,"reconnect");
             d.Change(0);d.TurnRotary(6);Check(d.page==1,"knob next");
             d.TurnRotary(7);Check(d.page==0,"knob previous");
-            d.TurnRotary(7);Check(d.page==3,"knob profile wrap");
+            d.TurnRotary(7);Check(d.page==d.cfg.Pages.Count-1,"knob profile wrap");
             d.cfg.ReverseRotary=true;d.TurnRotary(7);Check(d.page==0,"knob reversal");
             d.mode=0;d.TurnRotary(8);Check(d.mode==1,"knob press");
             d.TurnRotary(8);d.TurnRotary(8);Check(d.mode==0,"knob mode wrap");

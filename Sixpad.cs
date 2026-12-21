@@ -23,13 +23,47 @@ public class Page {
 public class Config {
  public int OpacityPercent=80,SizePercent=100,AccentArgb; public string Theme="Mint"; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
  public List<Page> Pages=new List<Page>();
+ private static Slot Link(string label,string url){return new Slot{Label=label,Action="Website",Value=url};}
+ private static Slot Prompt(string label,string instruction){return new Slot{Label=label,Action="AI prompt",Value=instruction};}
+ private static Page Layout(string name,params Slot[] keys){return new Page{Name=name,Keys=keys};}
  public static Config Create(){
- var c=new Config();
- c.Pages.Add(new Page("Daily","Dictate|Snip|ChatGPT|Clipboard|Explorer|Next profile|Task view|Print screen|Copy + AI|Paste plain|Downloads|Previous|Mute|Settings|Translate|Paste|Desktop|Edit keys"));
- c.Pages.Add(new Page("AI","Copy + AI|ChatGPT|Translate|Dictate|Copy|Next profile|Copy|New tab|Paste|Clipboard|Paste plain|Previous|Select all|Browser|Snip|Undo|Redo|Edit keys"));
- c.Pages.Add(new Page("Work","Copy|Paste|Undo|Save|Find|Next profile|Cut|Paste plain|Redo|Save as|Replace|Previous|Select all|Clipboard|Snip|Explorer|Task view|Edit keys"));
- c.Pages.Add(new Page("Media","Prev track|Play / pause|Next track|Quieter|Louder|Next profile|Mute|Mute|Mute|Quieter|Louder|Previous|Desktop|Task view|Browser|Settings|Mute|Edit keys"));
- return c;}
+   var c=new Config();
+   c.Pages.Add(Layout("Daily",
+     new Slot("ChatGPT"),new Slot("Copy + AI"),new Slot("Dictate"),
+     new Slot("Translate"),Link("Codex","https://chatgpt.com/codex"),Link("GitHub","https://github.com/"),
+     Prompt("Summarize","Summarize the following material clearly. Include the main points and any important caveats."),
+     Prompt("Rewrite","Rewrite the following text in a clear, professional style while preserving its meaning."),
+     Prompt("Explain","Explain the following material in plain language, including any necessary background."),
+     Prompt("To Greek","Translate the following text into natural Greek. Preserve the meaning and tone."),
+     Prompt("To English","Translate the following text into natural English. Preserve the meaning and tone."),
+     new Slot{Label="Web search",Action="Search selection",Value=""},
+     Prompt("Draft reply","Draft a concise, helpful reply to the following message. Match its context and tone."),
+     Prompt("Fix grammar","Correct spelling and grammar in the following text while preserving the original voice."),
+     Prompt("Shorten","Make the following text more concise without losing important information."),
+     Prompt("Extract tasks","Extract actionable tasks, owners and deadlines from the following material. Flag missing details."),
+     Prompt("Brainstorm","Brainstorm practical ideas for the following topic. Group them by feasibility."),
+     Prompt("Explain error","Explain the following error, likely causes and practical troubleshooting steps.")
+   ));
+   c.Pages.Add(Layout("Research",
+     Prompt("Research topic","Investigate the following topic. Use credible sources and distinguish verified facts from uncertainty."),
+     Prompt("Fact-check","Fact-check the following claims. Cite reliable sources and identify unsupported claims."),
+     new Slot{Label="Web search",Action="Search selection",Value=""},Link("Scholar","https://scholar.google.com/"),
+     Link("Pull requests","https://github.com/pulls"),Link("Codex","https://chatgpt.com/codex"),
+     Prompt("Compare","Compare the following options using consistent criteria and summarize trade-offs."),
+     Prompt("Find sources","Find credible primary sources for the following topic and explain what each supports."),
+     Prompt("Key points","Extract the most important points, assumptions and unresolved questions from the following material."),
+     Prompt("Questions","Generate useful follow-up questions about the following topic."),
+     Prompt("Explain code","Explain the following code, its purpose and important behavior."),
+     Prompt("Code review","Review the following code for correctness, edge cases and maintainability. Prioritize concrete findings."),
+     Prompt("Plan steps","Turn the following goal into a practical step-by-step plan with clear deliverables."),
+     Prompt("Test ideas","Suggest focused test cases for the following requirements or code, including edge cases."),
+     Prompt("Debug code","Diagnose the following code or error and suggest a minimal fix. Explain how to verify it."),
+     Prompt("Find risks","Identify material risks, assumptions and possible mitigations in the following plan or design."),
+     Prompt("Tech translate","Translate the following material into clear English while retaining technical terminology."),
+     Prompt("Draft notes","Organize the following material into concise notes with headings and action items.")
+   ));
+   return c;
+ }
 }
 internal sealed class GuidePalette {
     internal readonly Color Background,Tile,Hover,Flash,Text,Muted,Accent,SelectedText;
@@ -89,11 +123,12 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
  [DllImport("user32.dll")] static extern void keybd_event(byte k,byte scan,uint flags,UIntPtr info);
+ [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
  [DllImport("user32.dll")] static extern bool ReleaseCapture();
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
  {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|ChatGPT|Copy + AI|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|ChatGPT|Copy + AI|AI prompt|Search selection|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -310,14 +345,44 @@ partial class Deck:Form {
  static void Chord(int[] keys){foreach(int k in keys)keybd_event((byte)k,0,k>=166?1u:0u,UIntPtr.Zero);foreach(int k in keys.Reverse())keybd_event((byte)k,0,k>=166?3u:2u,UIntPtr.Zero);}
  static void CheckSlot(Slot s){Uri u;
  if(s.Action=="Shortcut")Parse(s.Value);
+ if(s.Action=="AI prompt"&&String.IsNullOrWhiteSpace(s.Value))throw new Exception("Enter an AI instruction.");
  if(s.Action=="Website"&&(!Uri.TryCreate(s.Value,UriKind.Absolute,out u)||(u.Scheme!="https"&&u.Scheme!="http")))throw new Exception("Enter a full https:// address.");
  if(s.Action=="Launch app"&&(!Path.IsPathRooted(s.Value)||!File.Exists(s.Value)||!s.Value.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)))throw new Exception("Choose an existing .exe file.");}
+ string CaptureSelection(){
+   uint before=GetClipboardSequenceNumber();
+   Chord(Commands["Copy"]);
+   for(int attempt=0;attempt<24;attempt++){
+     System.Threading.Thread.Sleep(25);
+     if(GetClipboardSequenceNumber()==before)continue;
+     try{return Clipboard.ContainsText(TextDataFormat.UnicodeText)?Clipboard.GetText(TextDataFormat.UnicodeText):"";}
+     catch(System.Runtime.InteropServices.ExternalException){}
+   }
+   return "";
+ }
+ internal static string ComposePrompt(string instruction,string selection){
+   return String.IsNullOrWhiteSpace(selection)?instruction.Trim():instruction.Trim()+"\r\n\r\n"+selection;
+ }
+ static void SetClipboardText(string text){
+   for(int attempt=0;attempt<10;attempt++){
+     try{Clipboard.SetText(text,TextDataFormat.UnicodeText);return;}
+     catch(System.Runtime.InteropServices.ExternalException){if(attempt==9)throw;System.Threading.Thread.Sleep(30);}
+   }
+ }
  void Fire(int i){
  var s=cfg.Pages[page].Keys[i];flash=i%6;until=time.ElapsedMilliseconds+240;Invalidate();
  try{CheckSlot(s);if(Commands.ContainsKey(s.Action)){Chord(Commands[s.Action]);return;}
  switch(s.Action){
  case "Next profile":Change(page+1);break;case "Previous":Change(page-1);break;case "Edit keys":Edit(i);break;
- case "Copy + AI":Chord(Commands["Copy"]);System.Threading.Thread.Sleep(120);goto case "ChatGPT";
+ case "Copy + AI":CaptureSelection();goto case "ChatGPT";
+ case "AI prompt":SetClipboardText(ComposePrompt(s.Value,CaptureSelection()));goto case "ChatGPT";
+ case "Search selection":
+   string query=CaptureSelection().Trim();
+   if(query.Length>1800){
+     int limit=Char.IsHighSurrogate(query[1799])?1799:1800;
+     query=query.Substring(0,limit);
+   }
+   Process.Start(String.IsNullOrWhiteSpace(query)?"https://www.google.com/":"https://www.google.com/search?q="+Uri.EscapeDataString(query));
+   break;
  case "ChatGPT":Process.Start("https://chatgpt.com/");break;
  case "Translate":Process.Start("https://translate.google.com/");break;
  case "Browser":Process.Start("https://www.google.com/");break;
@@ -356,7 +421,8 @@ partial class Deck:Form {
  var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
  bool busy=false;Page p=null;Slot slot=null;
  Action refresh=()=>{busy=true;slot=p.Keys[list.SelectedIndex];action.SelectedItem=slot.Action;label.Text=slot.Label;val.Text=slot.Value;
- string a=slot.Action;hint.Text=a=="Shortcut"?"Shortcut (e.g. Ctrl+Shift+S)":a=="Launch app"?"Application path":a=="Website"?"Website address":a=="Type text"?"Plain text (stored in profiles.json)":"";
+ string a=slot.Action;hint.Text=a=="Shortcut"?"Shortcut (e.g. Ctrl+Shift+S)":a=="Launch app"?"Application path":a=="Website"?"Website address":a=="Type text"?"Plain text (stored in profiles.json)":a=="AI prompt"?"Instruction (selection added automatically)":"";
+ val.Multiline=a=="AI prompt";val.Height=a=="AI prompt"?62:27;val.ScrollBars=a=="AI prompt"?ScrollBars.Vertical:ScrollBars.None;
  val.Visible=hint.Text!="";browse.Visible=a=="Launch app";busy=false;};
  profiles.SelectedIndexChanged+=(s,e)=>{if(busy)return;p=c.Pages[profiles.SelectedIndex];name.Text=p.Name;apps.Text=p.Apps;if(list.SelectedIndex<0)list.SelectedIndex=start;refresh();};
  list.SelectedIndexChanged+=(s,e)=>refresh();

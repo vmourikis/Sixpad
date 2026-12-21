@@ -30,7 +30,10 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Choose Tap, Double tap or Hold to preview and click the corresponding action.
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
-- Copy + AI copies the selection and opens ChatGPT. Paste and send manually.
+- **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
+- The default **Daily** and **Research** profiles focus on AI, translation, web search and workflow actions. Use the knob to switch between them.
+- **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
+- **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
 
 ![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)
