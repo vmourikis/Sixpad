@@ -93,7 +93,7 @@ partial class Deck {
     SetupForm setup;
     string PadStatus {
         get {
-            if(registered) return "F13–F18 enabled";
+            if(registered) return rotaryRegistered ? "Keys + knob enabled" : "F13–F18 enabled";
             if(!listening) return "USB unavailable";
             if(cfg.Pad==null) return "Virtual keys";
             return activePad==IntPtr.Zero ? "Pad offline" : "Pad connected";

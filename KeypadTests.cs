@@ -69,6 +69,12 @@ partial class Deck {
             tap();d.SelectPad(IntPtr.Zero);Check(d.pending[0]==0,"disconnect cancels tap");
             devices[1].Handle=(IntPtr)3;d.SelectPad(d.cfg.Pad.Find(devices));
             Check(d.activePad==(IntPtr)3,"reconnect");
+            d.Change(0);d.TurnRotary(6);Check(d.page==1,"knob next");
+            d.TurnRotary(7);Check(d.page==0,"knob previous");
+            d.TurnRotary(7);Check(d.page==3,"knob profile wrap");
+            d.cfg.ReverseRotary=true;d.TurnRotary(7);Check(d.page==0,"knob reversal");
+            d.mode=0;d.TurnRotary(8);Check(d.mode==1,"knob press");
+            d.TurnRotary(8);d.TurnRotary(8);Check(d.mode==0,"knob mode wrap");
             Console.WriteLine("Keypad tests passed");
         }
     }

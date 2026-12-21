@@ -26,11 +26,15 @@ On Windows with the .NET Framework 4.x compiler, run `build.cmd` from the reposi
 
 ![Example setup using simulated key presses](Setup.png)
 
-Sixpad uses Windows Raw Input. It matches one keyboard interface and six key codes locally in profiles.json. Other keyboards cannot trigger learned mappings. **The original keystroke still reaches the foreground app.** Prefer unused single keys such as F13 through F18. Avoid shortcuts, typed macros and keys that perform unwanted actions. If buttons send identical codes, reassign them using the device's configuration utility first. Media-only HID controls and rotary input are outside this wizard's scope.
+Sixpad uses Windows Raw Input. It matches one keyboard interface and six key codes locally in profiles.json. Other keyboards cannot trigger learned mappings. **The original keystroke still reaches the foreground app.** Prefer unused single keys such as F13 through F18. Avoid shortcuts, typed macros and keys that perform unwanted actions. If buttons send identical codes, reassign them using the device's configuration utility first. Media-only HID controls are outside this wizard's scope. The optional knob controls below use separate hotkeys.
 
-Double taps have a 275 ms window. Holds need a sustained key-down signal for about 520 ms. Devices sending instant presses may support taps only. Physical compatibility with the intended keypad remains unverified.
+Double taps have a 275 ms window. Holds need a sustained key-down signal for about 520 ms. Devices sending instant presses may support taps only. The G-LRA k6_n1 (36AE:246F) has been configured and used with F13–F18.
 
 Use **Forget keypad** to remove the mapping. The optional **Enable F13–F18** setting in Edit overrides device-specific learning and uses global hotkeys from any keyboard.
+
+## Rotary knob
+
+For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob switches profiles (F19–F21)**. Rotation cycles through profiles and pressing cycles through the three gesture previews. Use **Reverse knob direction** if the physical rotation is reversed.
 
 ## Tests
 

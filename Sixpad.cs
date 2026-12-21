@@ -21,7 +21,7 @@ public class Page {
  public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
 }
 public class Config {
- public PadMapping Pad; public bool Hardware,Automatic,Startup;
+ public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
  public List<Page> Pages=new List<Page>();
  public static Config Create(){
  var c=new Config();
@@ -49,7 +49,7 @@ partial class Deck:Form {
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
  Color bg=Color.FromArgb(21,25,34),muted=Color.FromArgb(167,180,201),accent=Color.FromArgb(105,235,202);
  NotifyIcon tray; Timer tick=new Timer(); Stopwatch time=Stopwatch.StartNew();
- bool editing,registered; IntPtr last; long check;
+ bool editing,registered,rotaryRegistered; IntPtr last; long check;
  long[] down=new long[6],pending=new long[6]; bool[] held=new bool[6];
  protected override bool ShowWithoutActivation {get{return true;}}
  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80;return p;}}
@@ -106,13 +106,33 @@ partial class Deck:Form {
  else if(y>=218 && x>=194)SetupPad(); else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
  else if(y<73&&x>=12&&x<348){mode=(x-12)/112;Invalidate();}}
  void Change(int n){page=(n+cfg.Pages.Count)%cfg.Pages.Count;flash=-1;Invalidate();}
- void Unbind(){for(int i=0;i<6;i++){if(registered)UnregisterHotKey(Handle,100+i);down[i]=pending[i]=0;held[i]=false;}registered=false;}
+ void Unbind(){if(rotaryRegistered){for(int i=6;i<9;i++)UnregisterHotKey(Handle,100+i);rotaryRegistered=false;}for(int i=0;i<6;i++){if(registered)UnregisterHotKey(Handle,100+i);down[i]=pending[i]=0;held[i]=false;}registered=false;}
  void Bind(){Unbind();if(listening)Detect(IntPtr.Zero);if(cfg.Hardware){for(int i=0;i<6;i++)if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
- for(int j=0;j<i;j++)UnregisterHotKey(Handle,100+j);MessageBox.Show("F13–F18 are unavailable. Virtual keys remain active.");return;}registered=true;}Invalidate();}
+ for(int j=0;j<i;j++)UnregisterHotKey(Handle,100+j);MessageBox.Show("F13–F18 are unavailable. Virtual keys remain active.");return;}registered=true;}
+ if(cfg.Rotary){
+   for(int i=6;i<9;i++){
+     if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
+       for(int j=6;j<i;j++)UnregisterHotKey(Handle,100+j);
+       MessageBox.Show("F19–F21 are unavailable. The six buttons remain active.");
+       Invalidate();return;
+     }
+   }
+   rotaryRegistered=true;
+ }
+ Invalidate();}
+ void TurnRotary(int key){
+   if(key==8){mode=(mode+1)%3;Invalidate();return;}
+   int direction=key==6?1:-1;
+   Change(page+(cfg.ReverseRotary?-direction:direction));
+ }
  protected override void WndProc(ref Message m){
  if(listening && m.Msg==0xFE)Detect(m.WParam.ToInt32()==1 ? m.LParam : IntPtr.Zero);
  if(listening && m.Msg==0xFF && (setup!=null || activePad!=IntPtr.Zero)){KeyboardInput.Packet key;if(KeyboardInput.Read(m.LParam,out key))RawKey(key);}
- if(m.Msg==0x312&&registered){int i=m.WParam.ToInt32()-100;if(i>=0&&i<6&&down[i]==0)down[i]=time.ElapsedMilliseconds+1;}
+ if(m.Msg==0x312&&!editing){
+   int i=m.WParam.ToInt32()-100;
+   if(registered&&i>=0&&i<6&&down[i]==0)down[i]=time.ElapsedMilliseconds+1;
+   if(rotaryRegistered&&i>=6&&i<9)TurnRotary(i);
+ }
  base.WndProc(ref m);}
  void UpdateKeys(){
  if(editing)return;long now=time.ElapsedMilliseconds;
@@ -128,7 +148,7 @@ partial class Deck:Form {
  }
  static int[] Parse(string v){var keys=v.Split('+').Select(a=>{string k=a.Trim().ToUpperInvariant();if(k=="CTRL")return 17;if(k=="ALT")return 18;if(k=="SHIFT")return 16;if(k=="WIN")return 91;
  Keys key;if(!Enum.TryParse<Keys>(k,true,out key)||!Enum.IsDefined(typeof(Keys),key)||(int)key<8||(int)key>254||k.Contains(",")||char.IsDigit(k[0]))throw new Exception("Use key names such as Ctrl+Shift+S or Win+D1.");return (int)key;}).ToArray();
- if(keys.Length>5||keys.Distinct().Count()!=keys.Length||keys.Any(k=>k>=124&&k<=129))throw new Exception("Use up to five distinct keys. F13–F18 are reserved.");return keys;}
+ if(keys.Length>5||keys.Distinct().Count()!=keys.Length||keys.Any(k=>k>=124&&k<=132))throw new Exception("Use up to five distinct keys. F13–F21 are reserved.");return keys;}
  static void Chord(int[] keys){foreach(int k in keys)keybd_event((byte)k,0,k>=166?1u:0u,UIntPtr.Zero);foreach(int k in keys.Reverse())keybd_event((byte)k,0,k>=166?3u:2u,UIntPtr.Zero);}
  static void CheckSlot(Slot s){Uri u;
  if(s.Action=="Shortcut")Parse(s.Value);
@@ -172,7 +192,8 @@ partial class Deck:Form {
  var auto=Add(f,new CheckBox{Text="Auto profiles",Checked=c.Automatic},20,385,146,30);
  var hw=Add(f,new CheckBox{Text="Enable F13–F18",Checked=c.Hardware},182,385,168,30);
  var startup=Add(f,new CheckBox{Text="Start with Windows",Checked=c.Startup},360,385,193,30);
- LabelAt(f,"Global F13–F18 overrides learned keypad. Use Set up keypad to learn.",20,420,536);
+ var rotary=Add(f,new CheckBox{Text="Knob switches profiles (F19–F21)",Checked=c.Rotary},20,420,300,30);
+ var reverse=Add(f,new CheckBox{Text="Reverse knob direction",Checked=c.ReverseRotary},340,420,210,30);
  var save=Add(f,new Button{Text="Save changes"},293,458,136,36);
  var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
  bool busy=false;Page p=null;Slot slot=null;
@@ -189,7 +210,7 @@ partial class Deck:Form {
  browse.Click+=(s,e)=>{using(var d=new OpenFileDialog{Filter="Applications|*.exe"})if(d.ShowDialog(f)==DialogResult.OK)val.Text=d.FileName;};
  add.Click+=(s,e)=>{var q=json.Deserialize<Page>(json.Serialize(p));q.Name="Profile "+(c.Pages.Count+1);q.Apps="";c.Pages.Add(q);profiles.Items.Add(q.Name);profiles.SelectedIndex=c.Pages.Count-1;};
  save.Click+=(s,e)=>{try{
- c.Automatic=auto.Checked;c.Hardware=hw.Checked;c.Startup=startup.Checked;
+ c.Automatic=auto.Checked;c.Hardware=hw.Checked;c.Startup=startup.Checked;c.Rotary=rotary.Checked;c.ReverseRotary=reverse.Checked;
  foreach(var q in c.Pages)for(int j=0;j<18;j++)try{CheckSlot(q.Keys[j]);}catch{profiles.SelectedIndex=c.Pages.IndexOf(q);list.SelectedIndex=j;throw;}
  Validate(c);
 
