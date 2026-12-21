@@ -21,7 +21,7 @@ public class Page {
  public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
 }
 public class Config {
- public int OpacityPercent=80,SizePercent=100; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
+ public int OpacityPercent=80,SizePercent=100,AccentArgb; public string Theme="Mint"; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
  public List<Page> Pages=new List<Page>();
  public static Config Create(){
  var c=new Config();
@@ -30,6 +30,56 @@ public class Config {
  c.Pages.Add(new Page("Work","Copy|Paste|Undo|Save|Find|Next profile|Cut|Paste plain|Redo|Save as|Replace|Previous|Select all|Clipboard|Snip|Explorer|Task view|Edit keys"));
  c.Pages.Add(new Page("Media","Prev track|Play / pause|Next track|Quieter|Louder|Next profile|Mute|Mute|Mute|Quieter|Louder|Previous|Desktop|Task view|Browser|Settings|Mute|Edit keys"));
  return c;}
+}
+internal sealed class GuidePalette {
+    internal readonly Color Background,Tile,Hover,Flash,Text,Muted,Accent,SelectedText;
+    internal static readonly string[] Names={"Mint","Ocean","Violet","Amber","Rose","Light"};
+
+    GuidePalette(Color background,Color tile,Color hover,Color text,Color muted,Color accent) {
+        Background=background;Tile=tile;Hover=hover;Text=text;Muted=muted;
+        Color target=Contrast(Color.White,background)>Contrast(Color.Black,background)?Color.White:Color.Black;
+        for(int i=0;i<20;i++) {
+            Color flash=Mix(tile,accent,0.12);
+            if(Contrast(accent,background)>=4.5 && Contrast(accent,tile)>=4.5 &&
+               Contrast(accent,hover)>=4.5 && Contrast(accent,flash)>=4.5)break;
+            accent=Mix(accent,target,0.20);
+        }
+        Accent=accent;Flash=Mix(tile,accent,0.12);
+        SelectedText=Contrast(Color.White,Accent)>Contrast(Color.Black,Accent)?Color.White:Color.Black;
+    }
+
+    internal static string Normalize(string name) {
+        return Names.Contains(name)?name:Names[0];
+    }
+    internal static GuidePalette Create(string name,int customAccent=0) {
+        string[] colors;
+        switch(Normalize(name)) {
+            case "Ocean": colors=new[]{"#101C29","#23384D","#2D475F","#F3F8FF","#B6C7DB","#65C8FA"};break;
+            case "Violet": colors=new[]{"#241D35","#3B304F","#4B3D63","#FAF5FF","#CFBEDF","#CDA8FF"};break;
+            case "Amber": colors=new[]{"#282119","#413528","#50422F","#FFF7E9","#D8C6AA","#FFD17B"};break;
+            case "Rose": colors=new[]{"#2B1D29","#432D40","#56384F","#FFF3FA","#DABDD0","#FFA8CA"};break;
+            case "Light": colors=new[]{"#F4F7FB","#E2E9F0","#D5E0EC","#182536","#47566B","#176B69"};break;
+            default: colors=new[]{"#151922","#262D3C","#374356","#FFFFFF","#A7B4C9","#69EBCA"};break;
+        }
+        Color[] c=colors.Select(ColorTranslator.FromHtml).ToArray();
+        Color accent=customAccent==0?c[5]:Color.FromArgb(255,Color.FromArgb(customAccent));
+        return new GuidePalette(c[0],c[1],c[2],c[3],c[4],accent);
+    }
+    static Color Mix(Color a,Color b,double factor) {
+        return Color.FromArgb((int)Math.Round(a.R+(b.R-a.R)*factor),
+            (int)Math.Round(a.G+(b.G-a.G)*factor),(int)Math.Round(a.B+(b.B-a.B)*factor));
+    }
+    static double Linear(int value) {
+        double x=value/255.0;
+        return x<=0.04045?x/12.92:Math.Pow((x+0.055)/1.055,2.4);
+    }
+    static double Luminance(Color color) {
+        return 0.2126*Linear(color.R)+0.7152*Linear(color.G)+0.0722*Linear(color.B);
+    }
+    internal static double Contrast(Color a,Color b) {
+        double x=Luminance(a),y=Luminance(b);
+        return (Math.Max(x,y)+0.05)/(Math.Min(x,y)+0.05);
+    }
 }
 partial class Deck:Form {
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -47,7 +97,7 @@ partial class Deck:Form {
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
- Color bg=Color.FromArgb(21,25,34),muted=Color.FromArgb(167,180,201),accent=Color.FromArgb(105,235,202);
+ GuidePalette palette;
  NotifyIcon tray; Timer tick=new Timer(); Stopwatch time=Stopwatch.StartNew();
  bool editing,registered,rotaryRegistered; IntPtr last; long check;
  long[] down=new long[6],pending=new long[6]; bool[] held=new bool[6];
@@ -60,7 +110,9 @@ partial class Deck:Form {
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
  cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
  cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
- Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=bg;Text="Sixpad";
+ cfg.Theme=GuidePalette.Normalize(cfg.Theme);
+ palette=GuidePalette.Create(cfg.Theme,cfg.AccentArgb);
+ Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=palette.Background;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
  ClientSize=GuideSize();DockRight();
  Opacity=cfg.OpacityPercent/100.0;
@@ -91,11 +143,51 @@ partial class Deck:Form {
      item.Checked=(int)item.Tag==cfg.SizePercent;
  };
  menu.Items.Add(sizing);
+ var themes=new ToolStripMenuItem("Color theme");
+ foreach(string name in GuidePalette.Names){
+   var item=new ToolStripMenuItem(name){Tag=name};
+   item.Click+=(sender,e)=>SetTheme((string)((ToolStripMenuItem)sender).Tag,0);
+   themes.DropDownItems.Add(item);
+ }
+ themes.DropDownItems.Add(new ToolStripSeparator());
+ var customAccent=new ToolStripMenuItem("Custom accent…");
+ customAccent.Click+=(sender,e)=>PickAccent();
+ themes.DropDownItems.Add(customAccent);
+ themes.DropDownOpening+=(sender,e)=>{
+   foreach(ToolStripMenuItem item in themes.DropDownItems.OfType<ToolStripMenuItem>())
+     item.Checked=item.Tag is string && (string)item.Tag==cfg.Theme;
+   customAccent.Checked=cfg.AccentArgb!=0;
+ };
+ menu.Items.Add(themes);
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
  Shown+=(s,e)=>{listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
  tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
+ }
+ void SetTheme(string name,int accentArgb){
+   if(editing)return;
+   try{
+     var next=json.Deserialize<Config>(json.Serialize(cfg));
+     next.Theme=GuidePalette.Normalize(name);
+     next.AccentArgb=accentArgb;
+     var nextPalette=GuidePalette.Create(next.Theme,next.AccentArgb);
+     WriteSettings(next);
+     cfg=next;palette=nextPalette;
+     BackColor=palette.Background;
+     Invalidate();
+   }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
+ }
+ void PickAccent(){
+   if(editing)return;
+   using(var picker=new ColorDialog{FullOpen=true,Color=palette.Accent}){
+     editing=true;
+     DialogResult result;
+     try{result=picker.ShowDialog();}
+     finally{editing=false;}
+     if(result==DialogResult.OK)
+       SetTheme(cfg.Theme,Color.FromArgb(255,picker.Color).ToArgb());
+   }
  }
  static int ClampOpacity(int percent){return Math.Max(40,Math.Min(100,percent));}
  void SetWindowOpacity(int percent){
@@ -146,18 +238,18 @@ partial class Deck:Form {
  using(var b=new SolidBrush(c))using(var fmt=new StringFormat{Alignment=center?StringAlignment.Center:StringAlignment.Near,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
  g.DrawString(s,f,b,new RectangleF(x,y,w,22),fmt);}
  void Draw(Graphics g){
- g.Clear(bg);g.ScaleTransform(GuideScale,GuideScale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
- var p=cfg.Pages[page];var tile=Color.FromArgb(38,45,60);
+ g.Clear(palette.Background);g.ScaleTransform(GuideScale,GuideScale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+ var p=cfg.Pages[page];var tile=palette.Tile;var accent=palette.Accent;var muted=palette.Muted;
  g.DrawIcon(Icon,new Rectangle(10,9,24,24));
- Txt(g,"Sixpad",39,10,75,16,Color.White,true);
+ Txt(g,"Sixpad",39,10,75,16,palette.Text,true);
  Txt(g,"‹",112,9,24,21,muted,true,true);Txt(g,p.Name,137,10,104,14,accent,true,true);Txt(g,"›",242,9,24,21,muted,true,true);
  Txt(g,"Edit",270,10,45,13,muted,true,true);Txt(g,"–",317,9,26,18,muted,true,true);
  string[] labels={"Tap","Double tap","Hold"};
- for(int i=0;i<3;i++){int x=12+i*112;Box(g,x,43,106,28,i==mode?accent:tile);Txt(g,labels[i],x,46,106,12,i==mode?bg:muted,true,true);}
+ for(int i=0;i<3;i++){int x=12+i*112;Box(g,x,43,106,28,i==mode?accent:tile);Txt(g,labels[i],x,46,106,12,i==mode?palette.SelectedText:muted,true,true);}
  for(int i=0;i<6;i++){int x=12+i%3*112,y=80+i/3*70;
- Box(g,x,y,106,63,i==flash?Color.FromArgb(34,103,91):i==hover?Color.FromArgb(55,67,86):tile);
+ Box(g,x,y,106,63,i==flash?palette.Flash:i==hover?palette.Hover:tile);
  Txt(g,"0"+(i+1),x+8,y+1,36,11,accent,true);
- Txt(g,p.Keys[i+6*mode].Label,x+3,y+25,100,14,Color.White,true,true);}
+ Txt(g,p.Keys[i+6*mode].Label,x+3,y+25,100,14,palette.Text,true,true);}
  Txt(g,PadStatus,13,224,130,12,muted);
  Txt(g,"Set up keypad  ›",194,224,150,13,accent,true,true);
  }

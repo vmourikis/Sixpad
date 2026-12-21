@@ -26,11 +26,14 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 
 - Drag the title to move the guide. The minus button hides it. Use the tray icon to restore it or exit.
 - Right-click the Sixpad tray icon and choose **Window opacity** to set transparency from 40% to 100%. The default is 80%. Choose **Window size** in the same menu to scale the guide between 60% and 150%. Both choices are saved.
+- Choose **Color theme** from the tray menu for Mint, Ocean, Violet, Amber, Rose or Light. Use **Custom accent** to choose your own accent color. Sixpad adjusts low-contrast accents for readability.
 - Choose Tap, Double tap or Hold to preview and click the corresponding action.
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - Copy + AI copies the selection and opens ChatGPT. Paste and send manually.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
+
+![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)
 
 ## Connect a keypad
 

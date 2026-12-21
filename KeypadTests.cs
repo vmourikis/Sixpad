@@ -43,6 +43,17 @@ partial class Deck {
             Check(ClampOpacity(0)==40 && ClampOpacity(140)==100 && ClampOpacity(60)==60,"opacity bounds");
             Check(d.cfg.SizePercent==100 && json.Deserialize<Config>("{}").SizePercent==100,"window size defaults");
             Check(ClampWindowSize(0)==60 && ClampWindowSize(180)==150,"window size bounds");
+            Check(json.Deserialize<Config>("{}").Theme=="Mint","legacy theme default");
+            Check(GuidePalette.Normalize("bad")=="Mint","unknown theme default");
+            foreach(string theme in GuidePalette.Names){
+                foreach(int accentArgb in new[]{0,Color.Black.ToArgb(),Color.White.ToArgb(),Color.Gray.ToArgb()}){
+                    var colors=GuidePalette.Create(theme,accentArgb);
+                    Check(GuidePalette.Contrast(colors.Accent,colors.Background)>=4.5,"accent background contrast "+theme);
+                    Check(GuidePalette.Contrast(colors.Accent,colors.Tile)>=4.5,"accent tile contrast "+theme);
+                    Check(GuidePalette.Contrast(colors.Accent,colors.Flash)>=4.5,"flash contrast "+theme);
+                    Check(GuidePalette.Contrast(colors.SelectedText,colors.Accent)>=4.5,"selected text contrast "+theme);
+                }
+            }
             var originalSize=d.ClientSize;
             var originalScale=d.GuideScale;
             d.cfg.SizePercent=75;d.ResizeGuide();
