@@ -41,6 +41,16 @@ partial class Deck {
             Check(d.cfg.OpacityPercent==80 && Math.Abs(d.Opacity-0.8)<0.001,"default window opacity");
             Check(json.Deserialize<Config>("{}").OpacityPercent==80,"legacy opacity default");
             Check(ClampOpacity(0)==40 && ClampOpacity(140)==100 && ClampOpacity(60)==60,"opacity bounds");
+            Check(d.cfg.SizePercent==100 && json.Deserialize<Config>("{}").SizePercent==100,"window size defaults");
+            Check(ClampWindowSize(0)==60 && ClampWindowSize(180)==150,"window size bounds");
+            var originalSize=d.ClientSize;
+            var originalScale=d.GuideScale;
+            d.cfg.SizePercent=75;d.ResizeGuide();
+            Check(Math.Abs(d.Width-originalSize.Width*0.75)<2 && Math.Abs(d.GuideScale-originalScale*0.75)<0.001,"75 percent size");
+            d.cfg.SizePercent=150;d.ResizeGuide();
+            Check(Math.Abs(d.Width-originalSize.Width*1.5)<2,"150 percent size");
+            d.cfg.SizePercent=100;d.ResizeGuide();
+            Check(d.ClientSize==originalSize,"restore original size");
             var devices=new List<KeyboardInput.Keyboard>{
                 new KeyboardInput.Keyboard{Handle=(IntPtr)1,Path="Other"},
                 new KeyboardInput.Keyboard{Handle=(IntPtr)2,Path="HID#VID_1234&PID_5678#Test pad"}};

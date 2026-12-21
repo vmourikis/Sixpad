@@ -11,7 +11,7 @@ On Windows with the .NET Framework 4.x compiler, run `build.cmd` from the reposi
 ## Using Sixpad
 
 - Drag the title to move the guide. The minus button hides it. Use the tray icon to restore it or exit.
-- Right-click the Sixpad tray icon and choose **Window opacity** to set transparency from 40% to 100%. The default is 80%.
+- Right-click the Sixpad tray icon and choose **Window opacity** to set transparency from 40% to 100%. The default is 80%. Choose **Window size** in the same menu to scale the guide between 60% and 150%. Both choices are saved.
 - Choose Tap, Double tap or Hold to preview and click the corresponding action.
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.

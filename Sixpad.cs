@@ -21,7 +21,7 @@ public class Page {
  public Page(string name,string actions){Name=name;Keys=actions.Split('|').Select(s=>new Slot(s)).ToArray();}
 }
 public class Config {
- public int OpacityPercent=80; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
+ public int OpacityPercent=80,SizePercent=100; public PadMapping Pad; public bool Hardware,Automatic,Startup,Rotary,ReverseRotary;
  public List<Page> Pages=new List<Page>();
  public static Config Create(){
  var c=new Config();
@@ -59,9 +59,10 @@ partial class Deck:Form {
  public Deck(bool test){
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
  cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
+ cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=bg;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
- ClientSize=new Size((int)(354*scale),(int)(254*scale));DockRight();
+ ClientSize=GuideSize();DockRight();
  Opacity=cfg.OpacityPercent/100.0;
  if(test){listening=KeyboardInput.Listen(Handle);if(listening)KeyboardInput.Listen(IntPtr.Zero);return;}
  tray=new NotifyIcon{Icon=this.Icon,Text="Sixpad",Visible=true};
@@ -79,6 +80,17 @@ partial class Deck:Form {
      item.Checked=(int)item.Tag==cfg.OpacityPercent;
  };
  menu.Items.Add(transparency);
+ var sizing=new ToolStripMenuItem("Window size");
+ foreach(int percent in new[]{60,75,90,100,110,125,150}){
+   var item=new ToolStripMenuItem(percent==100?"100% (default)":percent+"%"){Tag=percent};
+   item.Click+=(sender,e)=>SetWindowSize((int)((ToolStripMenuItem)sender).Tag);
+   sizing.DropDownItems.Add(item);
+ }
+ sizing.DropDownOpening+=(sender,e)=>{
+   foreach(ToolStripMenuItem item in sizing.DropDownItems)
+     item.Checked=(int)item.Tag==cfg.SizePercent;
+ };
+ menu.Items.Add(sizing);
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
@@ -101,6 +113,30 @@ partial class Deck:Form {
      }
    }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
  }
+ static int ClampWindowSize(int percent){return Math.Max(60,Math.Min(150,percent));}
+ float GuideScale {get{return scale*cfg.SizePercent/100f;}}
+ Size GuideSize(){return new Size((int)Math.Round(354*GuideScale),(int)Math.Round(254*GuideScale));}
+ void ResizeGuide(){
+   var area=Screen.FromRectangle(Bounds).WorkingArea;
+   int right=Right;
+   int top=Top;
+   ClientSize=GuideSize();
+   Location=new Point(
+     Math.Max(area.Left,Math.Min(right-Width,area.Right-Width)),
+     Math.Max(area.Top,Math.Min(top,area.Bottom-Height)));
+   hover=-1;
+   Invalidate();
+ }
+ void SetWindowSize(int percent){
+   if(editing)return;
+   try{
+     var next=json.Deserialize<Config>(json.Serialize(cfg));
+     next.SizePercent=ClampWindowSize(percent);
+     WriteSettings(next);
+     cfg=next;
+     ResizeGuide();
+   }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
+ }
  void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
  void Box(Graphics g,int x,int y,int w,int h,Color c){
  using(var path=new GraphicsPath())using(var b=new SolidBrush(c)){
@@ -110,7 +146,7 @@ partial class Deck:Form {
  using(var b=new SolidBrush(c))using(var fmt=new StringFormat{Alignment=center?StringAlignment.Center:StringAlignment.Near,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
  g.DrawString(s,f,b,new RectangleF(x,y,w,22),fmt);}
  void Draw(Graphics g){
- g.Clear(bg);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+ g.Clear(bg);g.ScaleTransform(GuideScale,GuideScale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
  var p=cfg.Pages[page];var tile=Color.FromArgb(38,45,60);
  g.DrawIcon(Icon,new Rectangle(10,9,24,24));
  Txt(g,"Sixpad",39,10,75,16,Color.White,true);
@@ -127,10 +163,10 @@ partial class Deck:Form {
  }
  protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}
  int Hit(int x,int y){x-=12;y-=80;return x>=0&&y>=0&&x<336&&y<140&&x%112<106&&y%70<63?x/112+3*(y/70):-1;}
- protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/scale),(int)(e.Y/scale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0 || (e.Y/scale>=218 && e.X/scale>=194)?Cursors.Hand:Cursors.Default;}
+ protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/GuideScale),(int)(e.Y/GuideScale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0 || (e.Y/GuideScale>=218 && e.X/GuideScale>=194)?Cursors.Hand:Cursors.Default;}
  protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();}
  protected override void OnMouseDown(MouseEventArgs e){
- int x=(int)(e.X/scale),y=(int)(e.Y/scale),i=Hit(x,y);
+ int x=(int)(e.X/GuideScale),y=(int)(e.Y/GuideScale),i=Hit(x,y);
  if(i>=0){if(e.Button==MouseButtons.Right)Edit(i+6*mode);else if(e.Button==MouseButtons.Left)Fire(i+6*mode);}
  else if(y>=218 && x>=194)SetupPad(); else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
  else if(y<73&&x>=12&&x<348){mode=(x-12)/112;Invalidate();}}
