@@ -2,11 +2,25 @@
 
 A floating Windows shortcut guide for a six-key macro pad. Click a button to use it with the foreground app, or learn six distinct keyboard keys from a connected keypad.
 
-![Sixpad showing the Daily profile](Sixpad.png)
+![Sixpad animated showcase showing profile switching, gesture previews, opacity and scaling](Showcase.gif)
 
-## Build and run
+## Installation
 
-On Windows with the .NET Framework 4.x compiler, run `build.cmd` from the repository folder and launch `Sixpad.exe`. No package downloads are needed.
+Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET Framework 4.x.
+
+1. Open the [latest release](https://github.com/vmourikis/Sixpad/releases/latest) and download the `Sixpad-windows.zip` asset.
+2. Extract the ZIP to a writable folder, such as a Sixpad folder in Documents.
+3. Double-click `Sixpad.exe`. The shortcut guide appears at the upper-right of your display.
+4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
+5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
+
+To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save.
+
+### Build from source
+
+1. Clone or download this repository.
+2. On Windows with the .NET Framework 4.x compiler, run `build.cmd` in the repository folder.
+3. Launch the resulting `Sixpad.exe`. No packages need to be downloaded.
 
 ## Using Sixpad
 
