@@ -147,7 +147,7 @@ partial class Deck:Form {
  cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
  cfg.Theme=GuidePalette.Normalize(cfg.Theme);
  palette=GuidePalette.Create(cfg.Theme,cfg.AccentArgb);
- Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=palette.Background;Text="Sixpad";
+ Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=palette.Background;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
  ClientSize=GuideSize();DockRight();
  Opacity=cfg.OpacityPercent/100.0;
@@ -198,7 +198,7 @@ partial class Deck:Form {
  menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
- Shown+=(s,e)=>{listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
+ Shown+=(s,e)=>{DockRight();listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
  tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
  }
  void SetTheme(string name,int accentArgb){
