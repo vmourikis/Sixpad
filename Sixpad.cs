@@ -44,7 +44,27 @@ public class Config {
      Prompt("Brainstorm","Brainstorm practical ideas for the following topic. Group them by feasibility."),
      Prompt("Explain error","Explain the following error, likely causes and practical troubleshooting steps.")
    ));
-   c.Pages.Add(Layout("Research",
+   c.Pages.Add(CreateTradingPage());
+   return c;
+ }
+ internal static Page CreateTradingPage(){
+   return Layout("Trading",
+     Link("Charts","https://www.tradingview.com/chart/"),new Slot{Label="Stock quote",Action="Stock quote",Value=""},
+     Link("Screener","https://www.tradingview.com/screener/"),Link("Earnings","https://www.investing.com/earnings-calendar/"),
+     Link("Market news","https://www.investing.com/news/stock-market-news"),new Slot("Calculator"),
+     Link("Heatmap","https://www.tradingview.com/heatmap/stock/"),new Slot{Label="Stock news",Action="Stock news",Value=""},
+     new Slot{Label="Financials",Action="Stock financials",Value=""},Link("Economy","https://www.investing.com/economic-calendar/"),
+     Link("Dividends","https://www.investing.com/dividends-calendar/"),Link("SEC filings","https://www.sec.gov/edgar/search/"),
+     Prompt("Thesis","Review the supplied company or stock information. Outline bull, base and bear cases, catalysts and material risks. Date the evidence, separate facts from assumptions and flag missing information."),
+     Prompt("Earnings review","Summarize the supplied earnings report or transcript. Extract reported revenue, earnings, margins, cash flow, guidance and the comparable prior period. Distinguish reported results from estimates and identify source dates."),
+     Prompt("Valuation","Review the supplied valuation data. Identify the relevant multiples, assumptions, time periods and sensitivity to changes in growth or margins. Flag missing inputs rather than inventing figures."),
+     Prompt("Risk checklist","Build a pre-trade research checklist from the supplied information. Include liquidity, spread, event risk, concentration, downside scenarios, and the inputs needed to calculate position size. Do not prescribe a trade."),
+     Prompt("Compare stocks","Compare the supplied companies using consistent periods and metrics. Cover growth, margins, free cash flow, balance sheet, valuation and material risks. Cite available evidence and flag incomparable or missing data."),
+     Prompt("Trade journal","Organize the supplied notes into a trading journal with date, ticker, thesis, planned risk, catalysts, entry and exit observations, actual outcome and lessons. Leave missing fields blank.")
+   );
+ }
+ internal static Page CreateLegacyResearchPage(){
+   return Layout("Research",
      Prompt("Research topic","Investigate the following topic. Use credible sources and distinguish verified facts from uncertainty."),
      Prompt("Fact-check","Fact-check the following claims. Cite reliable sources and identify unsupported claims."),
      new Slot{Label="Web search",Action="Search selection",Value=""},Link("Scholar","https://scholar.google.com/"),
@@ -61,8 +81,17 @@ public class Config {
      Prompt("Find risks","Identify material risks, assumptions and possible mitigations in the following plan or design."),
      Prompt("Tech translate","Translate the following material into clear English while retaining technical terminology."),
      Prompt("Draft notes","Organize the following material into concise notes with headings and action items.")
-   ));
-   return c;
+   );
+ }
+ internal bool UpgradeDefaultResearch(){
+   if(Pages.Any(page=>page.Name=="Trading"))return false;
+   var original=CreateLegacyResearchPage();
+   int index=Pages.FindIndex(page=>page.Name==original.Name&&String.IsNullOrEmpty(page.Apps)&&
+     page.Keys.Length==original.Keys.Length&&page.Keys.Zip(original.Keys,(current,expected)=>
+       current.Label==expected.Label&&current.Action==expected.Action&&current.Value==expected.Value).All(match=>match));
+   if(index<0)return false;
+   Pages[index]=CreateTradingPage();
+   return true;
  }
 }
 internal sealed class GuidePalette {
@@ -128,7 +157,7 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
  {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|Calculator|Stock quote|Stock news|Stock financials|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -143,6 +172,11 @@ partial class Deck:Form {
  if(c.Pad!=null && !c.Pad.Valid())throw new Exception("Invalid keypad mapping."); foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
  public Deck(bool test){
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
+ if(!test&&File.Exists(file)&&cfg.UpgradeDefaultResearch()){
+   try{WriteSettings(cfg);}
+   catch(IOException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
+   catch(UnauthorizedAccessException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
+ }
  cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
  cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
  cfg.Theme=GuidePalette.Normalize(cfg.Theme);
@@ -371,6 +405,12 @@ partial class Deck:Form {
      return withText.Length<=maxUrlLength?withText:url;
    }catch(UriFormatException){return url;}
  }
+ internal static string ComposeStockUrl(string selection,string section){
+   string symbol=(selection??"").Trim().ToUpperInvariant();
+   if(!System.Text.RegularExpressions.Regex.IsMatch(symbol,@"\A[A-Z0-9][A-Z0-9._-]{0,23}(?::[A-Z0-9][A-Z0-9._-]{0,23})?\z"))
+     return section=="news/"?"https://www.investing.com/news/stock-market-news":"https://www.tradingview.com/chart/";
+   return "https://www.tradingview.com/symbols/"+Uri.EscapeDataString(symbol.Replace(':','-'))+"/"+section;
+ }
  static string UserPath(Environment.SpecialFolder folder,string relativePath){
    return Path.Combine(Environment.GetFolderPath(folder),relativePath);
  }
@@ -406,6 +446,10 @@ partial class Deck:Form {
  case "ChatGPT":Process.Start("https://chatgpt.com/");break;
  case "Translate":Process.Start("https://translate.google.com/");break;
  case "Translate to Greek":Process.Start(ComposeTranslationUrl(CaptureSelection()));break;
+ case "Stock quote":Process.Start(ComposeStockUrl(CaptureSelection(),""));break;
+ case "Stock news":Process.Start(ComposeStockUrl(CaptureSelection(),"news/"));break;
+ case "Stock financials":Process.Start(ComposeStockUrl(CaptureSelection(),"financials-overview/"));break;
+ case "Calculator":LaunchInstalled("Calculator",Path.Combine(Environment.SystemDirectory,"calc.exe"));break;
  case "Task Manager":LaunchInstalled("Task Manager",Path.Combine(Environment.SystemDirectory,"Taskmgr.exe"));break;
  case "League of Legends":
    LaunchInstalled("League of Legends",
@@ -492,7 +536,9 @@ partial class Deck:Form {
  var copy=json.Deserialize<Config>(json.Serialize(d.cfg));Validate(copy);
  if(Parse("Ctrl+Shift+S")[2]!=83)throw new Exception("Shortcut");
  for(int n=0;n<6;n++)if(d.Hit(60+112*(n%3),111+70*(n/3))!=n)throw new Exception("Hit test");
- for(int n=0;n<copy.Pages.Count;n++){d.Change(n);for(int m=0;m<3;m++){d.mode=m;using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==0&&m==0)b.Save(args[1]);}}}
+ int previewPage=args.Length>2?Int32.Parse(args[2]):0,previewGesture=args.Length>3?Int32.Parse(args[3]):0;
+ if(previewPage<0||previewPage>=copy.Pages.Count||previewGesture<0||previewGesture>2)throw new ArgumentOutOfRangeException("Preview page or gesture");
+ for(int n=0;n<copy.Pages.Count;n++){d.Change(n);for(int m=0;m<3;m++){d.mode=m;using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==previewPage&&m==previewGesture)b.Save(args[1]);}}}
  return 0;}
  Application.Run(d);}}
  return 0;}catch(Exception e){if(test)Console.Error.WriteLine(e);else MessageBox.Show(e.Message,"Sixpad");return 1;}}

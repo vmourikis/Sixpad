@@ -31,7 +31,7 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
-- The default **Daily** and **Research** profiles focus on application launching, AI, translation, web search and workflow actions. Use the knob to switch between them.
+- The default **Daily** and **Trading** profiles cover application launching, translation, equity research and workflow actions. Use the knob to switch between them.
 - **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
 - **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
 - **Translate to Greek** copies the current selection and opens Google Translate with automatic source-language detection and Greek as the target. Short selections are prefilled. Longer selections remain copied for pasting into the translation tab.
@@ -40,7 +40,7 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 
 ### Daily tap buttons
 
-![Sixpad v0.3.0 Daily profile](Sixpad.png)
+![Sixpad Daily profile](Sixpad.png)
 
 | Button | Action |
 |---|---|
@@ -53,7 +53,26 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 
 League of Legends, Codex and Discord require their respective installed Windows apps. Sixpad looks for their installed launchers at runtime. If the launcher is unavailable, choose **Launch app** in Edit and select the correct `.exe` or `.lnk` for your PC.
 
-Existing `profiles.json` files retain their saved bindings during an upgrade. To adopt a new default button without losing your personalized mappings, edit that button in your existing profile.
+Existing `profiles.json` files retain personalized mappings during an upgrade. In v1.0.0, an unchanged legacy Research profile is upgraded automatically to Trading. Customized Research profiles and their app associations are preserved.
+
+### Trading profile
+
+![Sixpad v1.0.0 Trading profile](Trading.png)
+
+For share traders and investors, Trading gives quick access to charts, research, calendars and structured research prompts.
+
+| Button | Tap | Double tap | Hold |
+|---|---|---|---|
+| 01 | TradingView charts | Stock market heatmap | Bull/base/bear thesis |
+| 02 | Selected stock quote | Selected stock news | Earnings review |
+| 03 | Global stock screener | Selected stock financials | Valuation review |
+| 04 | Earnings calendar | Economic calendar | Pre-trade risk checklist |
+| 05 | Stock market news | Dividend calendar | Compare stocks |
+| 06 | Calculator | SEC company filings | Trade journal |
+
+Select a ticker such as `AAPL` or an exchange-qualified symbol such as `NASDAQ:AAPL` before using **Stock quote**, **Stock news** or **Financials**. Sixpad copies the selection and opens the corresponding TradingView page. An exchange prefix helps distinguish similarly named symbols. With no valid ticker selected, the action opens a general chart or news page. The full selection remains in your clipboard.
+
+Market links use [TradingView](https://www.tradingview.com/screener/), [Investing.com](https://www.investing.com/earnings-calendar/) and [SEC EDGAR](https://www.sec.gov/edgar/search/). SEC filings cover companies that file with the US regulator. Hold actions prepare an AI research prompt from selected material for manual review, pasting and submission. Prices, filings and AI-generated text should be checked against their original sources before making a trading decision.
 
 ![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)
 
