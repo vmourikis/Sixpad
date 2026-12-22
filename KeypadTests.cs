@@ -40,10 +40,10 @@ partial class Deck {
         using(var d=new Deck(true)) {
             Check(d.cfg.OpacityPercent==80 && Math.Abs(d.Opacity-0.8)<0.001,"default window opacity");
             var workArea=Screen.PrimaryScreen.WorkingArea;
-            Check(d.StartPosition==FormStartPosition.Manual && d.Right==workArea.Right-14 && d.Top==workArea.Top+14,"default top-right position");
+            Check(d.StartPosition==FormStartPosition.Manual && d.Right==workArea.Right-14 && d.Bottom==workArea.Bottom-14,"default bottom-right position");
             d.DockBottomRight();
             Check(d.Right==workArea.Right-14 && d.Bottom==workArea.Bottom-14,"bottom-right reset");
-            d.DockRight();
+            d.DockBottomRight();
             Check(json.Deserialize<Config>("{}").OpacityPercent==80,"legacy opacity default");
             Check(ClampOpacity(0)==40 && ClampOpacity(140)==100 && ClampOpacity(60)==60,"opacity bounds");
             Check(d.cfg.SizePercent==100 && json.Deserialize<Config>("{}").SizePercent==100,"window size defaults");
@@ -59,7 +59,7 @@ partial class Deck {
                     Check(GuidePalette.Contrast(colors.SelectedText,colors.Accent)>=4.5,"selected text contrast "+theme);
                 }
             }
-            Check(d.cfg.Pages.Count==2 && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
+            Check(d.cfg.Pages.Select(p=>p.Name).SequenceEqual(new[]{"Daily","Research","Trading"}) && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
             Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex","Discord"}),"default Daily tap labels");
             Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex desktop","Discord"}),"default Daily tap actions");
             Check(d.cfg.Pages[0].Keys.Skip(6).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Print screen","Record screen","League of Legends","VirtualBox"}),"Daily double tap");
@@ -74,26 +74,27 @@ partial class Deck {
             Check(priorDaily.Pages[0].Keys[2].Label=="Custom game" && priorDaily.Pages[0].Keys[4].Label=="My Codex","preserve customized slots");
             Check(priorDaily.Pages[0].Keys[3].Action=="Firefox" && priorDaily.Pages[0].Keys[12].Action=="Shut down","upgrade changed default slots");
             Check(!priorDaily.UpgradeDefaultDaily(),"idempotent Daily upgrade");
-            Check(d.cfg.Pages[1].Name=="Trading" && d.cfg.Pages[1].Keys.Length==18,"default Trading profile");
-            Check(d.cfg.Pages[1].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"Charts","Stock quote","Screener","Earnings","Market news","Calculator"}),"Trading tap labels");
-            foreach(var slot in d.cfg.Pages[1].Keys)CheckSlot(slot);
+            Check(d.cfg.Pages[2].Name=="Trading" && d.cfg.Pages[2].Keys.Length==18,"default Trading profile");
+            Check(d.cfg.Pages[2].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"Charts","Stock quote","Screener","Earnings","Market news","Calculator"}),"Trading tap labels");
+            foreach(var slot in d.cfg.Pages[1].Keys.Concat(d.cfg.Pages[2].Keys))CheckSlot(slot);
             Check(ComposeStockUrl(" nasdaq:aapl ","")=="https://www.tradingview.com/symbols/NASDAQ-AAPL/","exchange-qualified stock quote");
             Check(ComposeStockUrl("BRK.B","news/")=="https://www.tradingview.com/symbols/BRK.B/news/","stock news");
             Check(ComposeStockUrl("AAPL","financials-overview/")=="https://www.tradingview.com/symbols/AAPL/financials-overview/","stock financials");
             Check(ComposeStockUrl("","")=="https://www.tradingview.com/chart/","empty stock selection");
             Check(ComposeStockUrl("https://example.com","news/")=="https://www.investing.com/news/stock-market-news","invalid stock selection");
-            var upgrade=Config.Create();
-            upgrade.Pages[1]=Config.CreateLegacyResearchPage();
-            var daily=upgrade.Pages[0];
-            Check(upgrade.UpgradeDefaultResearch() && upgrade.Pages[1].Name=="Trading" && upgrade.Pages[0]==daily,"upgrade unchanged Research profile");
-            Check(!upgrade.UpgradeDefaultResearch(),"idempotent profile upgrade");
-            var customized=Config.Create();
-            customized.Pages[1]=Config.CreateLegacyResearchPage();
-            customized.Pages[1].Keys[0].Label="My research";
-            Check(!customized.UpgradeDefaultResearch() && customized.Pages[1].Name=="Research","preserve customized Research profile");
-            customized.Pages[1]=Config.CreateLegacyResearchPage();
-            customized.Pages[1].Apps="notepad";
-            Check(!customized.UpgradeDefaultResearch(),"preserve customized app association");
+            var researchOnly=Config.Create();
+            researchOnly.Pages.RemoveAt(2);
+            var daily=researchOnly.Pages[0];
+            var research=researchOnly.Pages[1];
+            research.Keys[0].Label="My research";
+            research.Apps="notepad";
+            Check(researchOnly.EnsureCoreProfiles() && researchOnly.Pages[2].Name=="Trading","add Trading to Research edition");
+            Check(researchOnly.Pages[0]==daily && researchOnly.Pages[1]==research && research.Keys[0].Label=="My research" && research.Apps=="notepad","preserve personalized Research");
+            Check(!researchOnly.EnsureCoreProfiles(),"idempotent unified migration");
+            var tradingOnly=Config.Create();
+            tradingOnly.Pages.RemoveAt(1);
+            var trading=tradingOnly.Pages[1];
+            Check(tradingOnly.EnsureCoreProfiles() && tradingOnly.Pages[1].Name=="Research" && tradingOnly.Pages[2]==trading,"add Research to Trading edition");
             Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||new[]{"Dictate","Print screen","Record screen"}.Contains(k.Action)),"only requested shortcut actions in defaults");
             Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
             Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
@@ -149,11 +150,13 @@ partial class Deck {
             devices[1].Handle=(IntPtr)3;d.SelectPad(d.cfg.Pad.Find(devices));
             Check(d.activePad==(IntPtr)3,"reconnect");
             d.Change(0);d.TurnRotary(8);Check(d.page==1,"knob press next profile");
+            d.TurnRotary(8);Check(d.page==2,"knob press Trading");
             d.TurnRotary(8);Check(d.page==0,"knob press wraps");
             d.TurnRotary(6);Check(d.brightnessSteps==1 && d.page==0,"clockwise brightness");
             d.TurnRotary(7);Check(d.brightnessSteps==0 && d.page==0,"counterclockwise brightness");
             d.cfg.ReverseRotary=true;d.TurnRotary(7);Check(d.brightnessSteps==1,"reverse brightness");
-            Check(KeypadLighting.NextBrightness(3,5)==4 && KeypadLighting.NextBrightness(2,-5)==1,"brightness clamps");
+            Check(ScreenBrightness.NextPercent(95,2)==100 && ScreenBrightness.NextPercent(5,-2)==0 && ScreenBrightness.NextPercent(50,1)==55,"screen brightness clamps and steps");
+            Check(ScreenBrightness.ToPercent(10,55,100)==50 && ScreenBrightness.FromPercent(10,100,50)==55,"monitor brightness range conversion");
             for(int keyIndex=0;keyIndex<6;keyIndex++)for(int gesture=0;gesture<3;gesture++)
                 Check(d.Hit(60+164*(keyIndex%3),83+130*(keyIndex/3)+31*gesture)==keyIndex+6*gesture,"all 18 hit targets");
             Console.WriteLine("Keypad tests passed");

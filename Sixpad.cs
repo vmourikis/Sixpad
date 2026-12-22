@@ -29,6 +29,7 @@ public class Config {
  public static Config Create(){
    var c=new Config();
    c.Pages.Add(CreateDailyPage());
+   c.Pages.Add(CreateResearchPage());
    c.Pages.Add(CreateTradingPage());
    return c;
  }
@@ -95,7 +96,7 @@ public class Config {
      Prompt("Trade journal","Organize the supplied notes into a trading journal with date, ticker, thesis, planned risk, catalysts, entry and exit observations, actual outcome and lessons. Leave missing fields blank.")
    );
  }
- internal static Page CreateLegacyResearchPage(){
+ internal static Page CreateResearchPage(){
    return Layout("Research",
      Prompt("Research topic","Investigate the following topic. Use credible sources and distinguish verified facts from uncertainty."),
      Prompt("Fact-check","Fact-check the following claims. Cite reliable sources and identify unsupported claims."),
@@ -115,15 +116,16 @@ public class Config {
      Prompt("Draft notes","Organize the following material into concise notes with headings and action items.")
    );
  }
- internal bool UpgradeDefaultResearch(){
-   if(Pages.Any(page=>page.Name=="Trading"))return false;
-   var original=CreateLegacyResearchPage();
-   int index=Pages.FindIndex(page=>page.Name==original.Name&&String.IsNullOrEmpty(page.Apps)&&
-     page.Keys.Length==original.Keys.Length&&page.Keys.Zip(original.Keys,(current,expected)=>
-       current.Label==expected.Label&&current.Action==expected.Action&&current.Value==expected.Value).All(match=>match));
-   if(index<0)return false;
-   Pages[index]=CreateTradingPage();
-   return true;
+ internal bool EnsureCoreProfiles(){
+   bool changed=false;
+   if(!Pages.Any(page=>page.Name=="Daily")){Pages.Insert(0,CreateDailyPage());changed=true;}
+   if(!Pages.Any(page=>page.Name=="Research")){
+     int trading=Pages.FindIndex(page=>page.Name=="Trading");
+     Pages.Insert(trading<0?Pages.Count:trading,CreateResearchPage());
+     changed=true;
+   }
+   if(!Pages.Any(page=>page.Name=="Trading")){Pages.Add(CreateTradingPage());changed=true;}
+   return changed;
  }
 }
 internal sealed class GuidePalette {
@@ -205,10 +207,10 @@ partial class Deck:Form {
  if(c.Pad!=null && !c.Pad.Valid())throw new Exception("Invalid keypad mapping."); foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
  public Deck(bool test){
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
- if(!test&&File.Exists(file)&&cfg.UpgradeDefaultResearch()){
+ if(!test&&File.Exists(file)&&cfg.EnsureCoreProfiles()){
    try{WriteSettings(cfg);}
-   catch(IOException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
-   catch(UnauthorizedAccessException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
+   catch(IOException e){MessageBox.Show("Core profiles loaded, but saving failed: "+e.Message,"Sixpad");}
+   catch(UnauthorizedAccessException e){MessageBox.Show("Core profiles loaded, but saving failed: "+e.Message,"Sixpad");}
  }
  if(!test&&File.Exists(file)&&cfg.UpgradeDefaultDaily()){
    try{WriteSettings(cfg);}
@@ -221,7 +223,7 @@ partial class Deck:Form {
  palette=GuidePalette.Create(cfg.Theme,cfg.AccentArgb);
  Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=palette.Background;Text="Sixpad";
  using(var g=Graphics.FromHwnd(IntPtr.Zero))scale=g.DpiX/96f;
- ClientSize=GuideSize();DockRight();
+ ClientSize=GuideSize();DockBottomRight();
  Opacity=cfg.OpacityPercent/100.0;
  if(test){listening=KeyboardInput.Listen(Handle);if(listening)KeyboardInput.Listen(IntPtr.Zero);return;}
  tray=new NotifyIcon{Icon=this.Icon,Text="Sixpad",Visible=true};
@@ -270,7 +272,7 @@ partial class Deck:Form {
  menu.Items.Add("Reset to bottom right",null,(s,e)=>{DockBottomRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
- Shown+=(s,e)=>{DockRight();listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
+ Shown+=(s,e)=>{DockBottomRight();listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
  tick.Interval=20;tick.Tick+=(s,e)=>UpdateKeys();tick.Start();
  }
  void SetTheme(string name,int accentArgb){
@@ -337,7 +339,7 @@ partial class Deck:Form {
      ResizeGuide();
    }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
  }
- void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
+
  void DockBottomRight(){
    var area=Screen.PrimaryScreen.WorkingArea;
    Location=new Point(Math.Max(area.Left,area.Right-Width-14),Math.Max(area.Top,area.Bottom-Height-14));
@@ -379,7 +381,7 @@ partial class Deck:Form {
      }
    }
    Txt(g,PadStatus,13,303,145,12,muted);
-   Txt(g,brightnessFeedback??"Turn: RGB · Press: profile",161,303,215,12,muted,false,true);
+   Txt(g,brightnessFeedback??"Turn: screen · Press: profile",161,303,215,12,muted,false,true);
    Txt(g,"Set up keypad ›",380,303,120,13,accent,true,true);
  }
  protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}

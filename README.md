@@ -2,7 +2,7 @@
 
 A floating Windows shortcut guide for a six-key macro pad. Click a button to use it with the foreground app, or learn six distinct keyboard keys from a connected keypad.
 
-This edition includes the Trading profile and is published as [v0.3.0](https://github.com/vmourikis/Sixpad/releases/tag/v0.3.0). The [Research edition v1.0.0](https://github.com/vmourikis/Sixpad/releases/tag/v1.0.0) is also available. Keep the two editions in separate writable folders to retain their respective profiles, and exit Sixpad before switching editions.
+Sixpad v1.0.0 includes **Daily**, **Research** and **Trading** in a single portable application. Press the rotary knob to cycle through them.
 
 ![Sixpad animated showcase showing profile switching, gesture previews, opacity and scaling](Showcase.gif)
 
@@ -10,13 +10,13 @@ This edition includes the Trading profile and is published as [v0.3.0](https://g
 
 Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET Framework 4.x.
 
-1. Open the [Trading release v0.3.0](https://github.com/vmourikis/Sixpad/releases/tag/v0.3.0) and download the `Sixpad-windows.zip` asset.
+1. Open the [latest release](https://github.com/vmourikis/Sixpad/releases/latest) and download the `Sixpad-windows.zip` asset.
 2. Extract the ZIP to a writable folder, such as a Sixpad folder in Documents.
-3. Double-click `Sixpad.exe`. The shortcut guide opens in the top-right corner of your primary monitor.
+3. Double-click `Sixpad.exe`. The shortcut guide opens in the bottom-right corner of your primary monitor.
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
 5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
 
-To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To move the window to the bottom-right corner, select **Reset to bottom right** in the tray menu. It still opens at the top-right at startup.
+To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To move the window to the bottom-right corner, select **Reset to bottom right** in the tray menu. Sixpad also opens at the bottom-right at startup.
 
 ### Build from source
 
@@ -33,7 +33,7 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
-- The default **Daily** and **Trading** profiles cover application launching, translation, equity research and workflow actions. Press the knob to switch between them.
+- The **Daily**, **Research** and **Trading** profiles cover application launching, AI and research workflows, and equity analysis. Press the knob to switch between them.
 - **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
 - **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
 - **Translate to Greek** copies the current selection and opens Google Translate with automatic source-language detection and Greek as the target. Short selections are prefilled. Longer selections remain copied for pasting into the translation tab.
@@ -57,11 +57,24 @@ VSCode, Firefox, VirtualBox, League of Legends, Codex and Discord launch their l
 
 **Record screen** opens the Windows Snipping Tool video selection (Win+Shift+R). Select a region to start recording. Hold the designated power buttons to shut down, lock, suspend or restart Windows. Save open work before shutdown or restart.
 
-Existing `profiles.json` files upgrade unchanged Daily slots to the new defaults and preserve personalized bindings when upgrading to the Trading edition. An unchanged legacy Research profile is upgraded automatically to Trading. Customized Research profiles and their app associations are preserved.
+Existing profiles.json files upgrade unchanged Daily slots to the new defaults and add any missing core profiles. Personalized mappings and app associations are preserved.
+
+### Research profile
+
+![Sixpad Research profile](Research.png)
+
+| Button | Tap | Double tap | Hold |
+|---|---|---|---|
+| 01 | Research topic | Compare | Plan steps |
+| 02 | Fact-check | Find sources | Test ideas |
+| 03 | Web search | Key points | Debug code |
+| 04 | Scholar | Questions | Find risks |
+| 05 | Pull requests | Explain code | Tech translate |
+| 06 | Codex | Code review | Draft notes |
 
 ### Trading profile
 
-![Sixpad v0.3.0 Trading profile](Trading.png)
+![Sixpad Trading profile](Trading.png)
 
 For share traders and investors, Trading gives quick access to charts, research, calendars and structured research prompts.
 
@@ -97,7 +110,7 @@ Use **Forget keypad** to remove the mapping. The optional **Enable F13–F18** s
 
 ## Rotary knob
 
-For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob: brightness / profile (F19–F21)**. Press the knob to cycle profiles. On the G-LRA k6_n1, turn clockwise to raise physical RGB brightness and counterclockwise to lower it (levels 1–4). Brightness changes preserve the current lighting effect and colors. Use **Reverse knob direction** if needed. If RGB lighting is off, enable it in Keypad RGB.
+For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob: brightness / profile (F19–F21)**. Press the knob to cycle profiles. Turn clockwise to raise the brightness of the monitor containing Sixpad and counterclockwise to lower it in five-percentage-point steps. Sixpad uses DDC/CI for compatible external monitors and Windows brightness control on a single compatible built-in display. Enable DDC/CI in your monitor settings if needed. Use **Reverse knob direction** if rotation is reversed. Physical keypad lighting remains available in the separate Keypad RGB editor.
 
 ## Physical keypad RGB
 
