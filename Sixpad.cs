@@ -28,7 +28,12 @@ public class Config {
  private static Page Layout(string name,params Slot[] keys){return new Page{Name=name,Keys=keys};}
  public static Config Create(){
    var c=new Config();
-   c.Pages.Add(Layout("Daily",
+   c.Pages.Add(CreateDailyPage());
+   c.Pages.Add(CreateTradingPage());
+   return c;
+ }
+ internal static Page CreateLegacyDailyPage(){
+   return Layout("Daily",
      new Slot("ChatGPT"),new Slot("Task Manager"),new Slot{Label="LoL",Action="League of Legends",Value=""},
      new Slot{Label="To Greek",Action="Translate to Greek",Value=""},new Slot{Label="Codex",Action="Codex desktop",Value=""},new Slot("Discord"),
      Prompt("Summarize","Summarize the following material clearly. Include the main points and any important caveats."),
@@ -43,9 +48,36 @@ public class Config {
      Prompt("Extract tasks","Extract actionable tasks, owners and deadlines from the following material. Flag missing details."),
      Prompt("Brainstorm","Brainstorm practical ideas for the following topic. Group them by feasibility."),
      Prompt("Explain error","Explain the following error, likely causes and practical troubleshooting steps.")
-   ));
-   c.Pages.Add(CreateTradingPage());
-   return c;
+   );
+ }
+ internal static Page CreateDailyPage(){
+   var page=CreateLegacyDailyPage();
+   page.Keys[2]=new Slot("VSCode");
+   page.Keys[3]=new Slot("Firefox");
+   page.Keys[6]=new Slot("Print screen");
+   page.Keys[7]=new Slot("Record screen");
+   page.Keys[8]=new Slot{Label="LoL",Action="League of Legends",Value=""};
+   page.Keys[9]=new Slot("VirtualBox");
+   page.Keys[12]=new Slot("Shut down");
+   page.Keys[13]=new Slot("Lock");
+   page.Keys[14]=new Slot("Sleep");
+   page.Keys[15]=new Slot("Restart");
+   return page;
+ }
+ internal bool UpgradeDefaultDaily(){
+   var previous=CreateLegacyDailyPage();
+   var updated=CreateDailyPage();
+   var daily=Pages.FirstOrDefault(p=>p.Name=="Daily");
+   if(daily==null||daily.Keys.Length!=18)return false;
+   bool changed=false;
+   foreach(int index in new[]{2,3,6,7,8,9,12,13,14,15}){
+     Slot current=daily.Keys[index],old=previous.Keys[index];
+     if(current.Label==old.Label&&current.Action==old.Action&&current.Value==old.Value){
+       daily.Keys[index]=updated.Keys[index];
+       changed=true;
+     }
+   }
+   return changed;
  }
  internal static Page CreateTradingPage(){
    return Layout("Trading",
@@ -153,11 +185,12 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
  [DllImport("user32.dll")] static extern void keybd_event(byte k,byte scan,uint flags,UIntPtr info);
  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+ [DllImport("user32.dll",SetLastError=true)] static extern bool LockWorkStation();
  [DllImport("user32.dll")] static extern bool ReleaseCapture();
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
- {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|Calculator|Stock quote|Stock news|Stock financials|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Record screen",new[]{91,16,82}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|VSCode|Firefox|VirtualBox|Shut down|Lock|Sleep|Restart|Calculator|Stock quote|Stock news|Stock financials|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -176,6 +209,11 @@ partial class Deck:Form {
    try{WriteSettings(cfg);}
    catch(IOException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
    catch(UnauthorizedAccessException e){MessageBox.Show("Trading profile loaded, but saving it failed: "+e.Message,"Sixpad");}
+ }
+ if(!test&&File.Exists(file)&&cfg.UpgradeDefaultDaily()){
+   try{WriteSettings(cfg);}
+   catch(IOException e){MessageBox.Show("Updated Daily profile loaded, but saving failed: "+e.Message,"Sixpad");}
+   catch(UnauthorizedAccessException e){MessageBox.Show("Updated Daily profile loaded, but saving failed: "+e.Message,"Sixpad");}
  }
  cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
  cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
@@ -466,6 +504,27 @@ partial class Deck:Form {
      UserPath(Environment.SpecialFolder.CommonPrograms,@"Discord Inc\Discord.lnk"),
      UserPath(Environment.SpecialFolder.DesktopDirectory,"Discord.lnk"),
      UserPath(Environment.SpecialFolder.LocalApplicationData,@"Discord\Discord.exe"));break;
+ case "VSCode":
+   LaunchInstalled("Visual Studio Code",
+     UserPath(Environment.SpecialFolder.Programs,@"Visual Studio Code\Visual Studio Code.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Visual Studio Code\Visual Studio Code.lnk"),
+     UserPath(Environment.SpecialFolder.LocalApplicationData,@"Programs\Microsoft VS Code\Code.exe"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Microsoft VS Code\Code.exe"));break;
+ case "Firefox":
+   LaunchInstalled("Firefox",
+     UserPath(Environment.SpecialFolder.Programs,"Firefox.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,"Firefox.lnk"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Mozilla Firefox\firefox.exe"),
+     UserPath(Environment.SpecialFolder.ProgramFilesX86,@"Mozilla Firefox\firefox.exe"));break;
+ case "VirtualBox":
+   LaunchInstalled("Oracle VirtualBox",
+     UserPath(Environment.SpecialFolder.Programs,@"Oracle VirtualBox\Oracle VirtualBox.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Oracle VirtualBox\Oracle VirtualBox.lnk"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Oracle\VirtualBox\VirtualBox.exe"));break;
+ case "Shut down":case "Restart":
+   Process.Start(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),s.Action=="Shut down"?"/s /t 0":"/r /t 0");break;
+ case "Lock":if(!LockWorkStation())throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());break;
+ case "Sleep":if(!Application.SetSuspendState(PowerState.Suspend,false,false))throw new Exception("Windows could not enter sleep.");break;
  case "Browser":Process.Start("https://www.google.com/");break;
  case "Downloads":Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));break;
  case "Shortcut":Chord(Parse(s.Value));break;

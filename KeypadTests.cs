@@ -57,9 +57,20 @@ partial class Deck {
                 }
             }
             Check(d.cfg.Pages.Count==2 && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
-            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","Task Manager","LoL","To Greek","Codex","Discord"}),"default Daily tap labels");
-            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Task Manager","League of Legends","Translate to Greek","Codex desktop","Discord"}),"default Daily tap actions");
-            foreach(var slot in d.cfg.Pages[0].Keys.Take(6))CheckSlot(slot);
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex","Discord"}),"default Daily tap labels");
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex desktop","Discord"}),"default Daily tap actions");
+            Check(d.cfg.Pages[0].Keys.Skip(6).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Print screen","Record screen","League of Legends","VirtualBox"}),"Daily double tap");
+            Check(d.cfg.Pages[0].Keys.Skip(12).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Shut down","Lock","Sleep","Restart"}),"Daily hold power controls");
+            Check(Commands["Record screen"].SequenceEqual(new[]{91,16,82}),"screen recording shortcut");
+            foreach(var slot in d.cfg.Pages[0].Keys)CheckSlot(slot);
+            var priorDaily=Config.Create();
+            priorDaily.Pages[0]=Config.CreateLegacyDailyPage();
+            priorDaily.Pages[0].Keys[4].Label="My Codex";
+            priorDaily.Pages[0].Keys[2].Label="Custom game";
+            Check(priorDaily.UpgradeDefaultDaily(),"upgrade default Daily slots");
+            Check(priorDaily.Pages[0].Keys[2].Label=="Custom game" && priorDaily.Pages[0].Keys[4].Label=="My Codex","preserve customized slots");
+            Check(priorDaily.Pages[0].Keys[3].Action=="Firefox" && priorDaily.Pages[0].Keys[12].Action=="Shut down","upgrade changed default slots");
+            Check(!priorDaily.UpgradeDefaultDaily(),"idempotent Daily upgrade");
             Check(d.cfg.Pages[1].Name=="Trading" && d.cfg.Pages[1].Keys.Length==18,"default Trading profile");
             Check(d.cfg.Pages[1].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"Charts","Stock quote","Screener","Earnings","Market news","Calculator"}),"Trading tap labels");
             foreach(var slot in d.cfg.Pages[1].Keys)CheckSlot(slot);
@@ -80,7 +91,7 @@ partial class Deck {
             customized.Pages[1]=Config.CreateLegacyResearchPage();
             customized.Pages[1].Apps="notepad";
             Check(!customized.UpgradeDefaultResearch(),"preserve customized app association");
-            Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||k.Action=="Dictate"),"no ordinary shortcuts in default profiles");
+            Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||new[]{"Dictate","Print screen","Record screen"}.Contains(k.Action)),"only requested shortcut actions in defaults");
             Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
             Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
             string translate="https://translate.google.com/?sl=auto&tl=el&op=translate";
