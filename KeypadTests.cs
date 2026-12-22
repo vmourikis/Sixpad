@@ -57,6 +57,9 @@ partial class Deck {
                 }
             }
             Check(d.cfg.Pages.Count==2 && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","Task Manager","LoL","To Greek","Codex","Discord"}),"default Daily tap labels");
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Task Manager","League of Legends","Translate to Greek","Codex desktop","Discord"}),"default Daily tap actions");
+            foreach(var slot in d.cfg.Pages[0].Keys.Take(6))CheckSlot(slot);
             Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||k.Action=="Dictate"),"no ordinary shortcuts in default profiles");
             Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
             Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
@@ -69,6 +72,8 @@ partial class Deck {
             try{
                 System.IO.File.WriteAllBytes(shortcut,new byte[0]);
                 CheckSlot(new Slot{Label="Test",Action="Launch app",Value=shortcut});
+                Check(FindInstalledLauncher("missing.lnk",shortcut)==shortcut,"portable app launcher lookup");
+                Check(FindInstalledLauncher("missing.lnk")==null,"uninstalled app launcher");
             }finally{if(System.IO.File.Exists(shortcut))System.IO.File.Delete(shortcut);}
             var originalSize=d.ClientSize;
             var originalScale=d.GuideScale;

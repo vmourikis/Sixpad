@@ -10,11 +10,11 @@ Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET 
 
 1. Open the [latest release](https://github.com/vmourikis/Sixpad/releases/latest) and download the `Sixpad-windows.zip` asset.
 2. Extract the ZIP to a writable folder, such as a Sixpad folder in Documents.
-3. Double-click `Sixpad.exe`. The shortcut guide appears at the upper-right of your display.
+3. Double-click `Sixpad.exe`. The shortcut guide opens in the top-right corner of your primary monitor.
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
 5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
 
-To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save.
+To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To restore the original window position after dragging it, select **Reset to top right** in the tray menu.
 
 ### Build from source
 
@@ -31,12 +31,29 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
-- The default **Daily** and **Research** profiles focus on AI, translation, web search and workflow actions. Use the knob to switch between them.
+- The default **Daily** and **Research** profiles focus on application launching, AI, translation, web search and workflow actions. Use the knob to switch between them.
 - **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
 - **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
 - **Translate to Greek** copies the current selection and opens Google Translate with automatic source-language detection and Greek as the target. Short selections are prefilled. Longer selections remain copied for pasting into the translation tab.
 - **Launch app** accepts an existing Windows executable or shortcut (`.exe` or `.lnk`). Installed Start Menu shortcuts preserve application-specific launch arguments.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
+
+### Daily tap buttons
+
+![Sixpad v0.3.0 Daily profile](Sixpad.png)
+
+| Button | Action |
+|---|---|
+| 01 | ChatGPT |
+| 02 | Task Manager |
+| 03 | LoL (League of Legends desktop client) |
+| 04 | To Greek (copy selected text, auto-detect source language and prefill Greek translation) |
+| 05 | Codex (installed desktop app) |
+| 06 | Discord (installed desktop app) |
+
+League of Legends, Codex and Discord require their respective installed Windows apps. Sixpad looks for their installed launchers at runtime. If the launcher is unavailable, choose **Launch app** in Edit and select the correct `.exe` or `.lnk` for your PC.
+
+Existing `profiles.json` files retain their saved bindings during an upgrade. To adopt a new default button without losing your personalized mappings, edit that button in your existing profile.
 
 ![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)
 

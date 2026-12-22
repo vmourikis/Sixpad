@@ -29,8 +29,8 @@ public class Config {
  public static Config Create(){
    var c=new Config();
    c.Pages.Add(Layout("Daily",
-     new Slot("ChatGPT"),new Slot("Copy + AI"),new Slot("Dictate"),
-     new Slot("Translate"),Link("Codex","https://chatgpt.com/codex"),Link("GitHub","https://github.com/"),
+     new Slot("ChatGPT"),new Slot("Task Manager"),new Slot{Label="LoL",Action="League of Legends",Value=""},
+     new Slot{Label="To Greek",Action="Translate to Greek",Value=""},new Slot{Label="Codex",Action="Codex desktop",Value=""},new Slot("Discord"),
      Prompt("Summarize","Summarize the following material clearly. Include the main points and any important caveats."),
      Prompt("Rewrite","Rewrite the following text in a clear, professional style while preserving its meaning."),
      Prompt("Explain","Explain the following material in plain language, including any necessary background."),
@@ -128,7 +128,7 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
  {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -371,6 +371,17 @@ partial class Deck:Form {
      return withText.Length<=maxUrlLength?withText:url;
    }catch(UriFormatException){return url;}
  }
+ static string UserPath(Environment.SpecialFolder folder,string relativePath){
+   return Path.Combine(Environment.GetFolderPath(folder),relativePath);
+ }
+ internal static string FindInstalledLauncher(params string[] paths){
+   return paths.FirstOrDefault(path=>!String.IsNullOrWhiteSpace(path)&&Path.IsPathRooted(path)&&File.Exists(path));
+ }
+ static void LaunchInstalled(string name,params string[] paths){
+   string launcher=FindInstalledLauncher(paths);
+   if(launcher==null)throw new Exception(name+" launcher was not found. Install the app or select its shortcut using Launch app in Edit.");
+   Process.Start(launcher);
+ }
  static void SetClipboardText(string text){
    for(int attempt=0;attempt<10;attempt++){
      try{Clipboard.SetText(text,TextDataFormat.UnicodeText);return;}
@@ -395,6 +406,22 @@ partial class Deck:Form {
  case "ChatGPT":Process.Start("https://chatgpt.com/");break;
  case "Translate":Process.Start("https://translate.google.com/");break;
  case "Translate to Greek":Process.Start(ComposeTranslationUrl(CaptureSelection()));break;
+ case "Task Manager":LaunchInstalled("Task Manager",Path.Combine(Environment.SystemDirectory,"Taskmgr.exe"));break;
+ case "League of Legends":
+   LaunchInstalled("League of Legends",
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Riot Games\League of Legends.lnk"),
+     UserPath(Environment.SpecialFolder.Programs,@"Riot Games\League of Legends.lnk"),
+     UserPath(Environment.SpecialFolder.DesktopDirectory,"League of Legends.lnk"),
+     UserPath(Environment.SpecialFolder.CommonDesktopDirectory,"League of Legends.lnk"));break;
+ case "Codex desktop":
+   LaunchInstalled("Codex desktop",UserPath(Environment.SpecialFolder.LocalApplicationData,@"Microsoft\WindowsApps\chatgpt-desktop.exe"));break;
+ case "Discord":
+   LaunchInstalled("Discord",
+     UserPath(Environment.SpecialFolder.Programs,@"Discord Inc\Discord.lnk"),
+     UserPath(Environment.SpecialFolder.Programs,"Discord.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Discord Inc\Discord.lnk"),
+     UserPath(Environment.SpecialFolder.DesktopDirectory,"Discord.lnk"),
+     UserPath(Environment.SpecialFolder.LocalApplicationData,@"Discord\Discord.exe"));break;
  case "Browser":Process.Start("https://www.google.com/");break;
  case "Downloads":Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));break;
  case "Shortcut":Chord(Parse(s.Value));break;
