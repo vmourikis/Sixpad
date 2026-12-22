@@ -16,7 +16,7 @@ Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET 
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
 5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
 
-To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To restore the original window position after dragging it, select **Reset to top right** in the tray menu.
+To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To move the window to the bottom-right corner, select **Reset to bottom right** in the tray menu. It still opens at the top-right at startup.
 
 ### Build from source
 

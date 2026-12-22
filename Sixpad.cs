@@ -267,7 +267,7 @@ partial class Deck:Form {
  };
  menu.Items.Add(themes);
  menu.Items.Add("Keypad RGB…",null,(s,e)=>EditLighting());
- menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
+ menu.Items.Add("Reset to bottom right",null,(s,e)=>{DockBottomRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
  Shown+=(s,e)=>{DockRight();listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
@@ -338,6 +338,10 @@ partial class Deck:Form {
    }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
  }
  void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
+ void DockBottomRight(){
+   var area=Screen.PrimaryScreen.WorkingArea;
+   Location=new Point(Math.Max(area.Left,area.Right-Width-14),Math.Max(area.Top,area.Bottom-Height-14));
+ }
  void Box(Graphics g,int x,int y,int w,int h,Color c){
  using(var path=new GraphicsPath())using(var b=new SolidBrush(c)){
  int d=14;path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);path.AddArc(x+w-d,y+h-d,d,d,0,90);path.AddArc(x,y+h-d,d,d,90,90);path.CloseFigure();g.FillPath(b,path);}}

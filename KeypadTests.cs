@@ -41,6 +41,9 @@ partial class Deck {
             Check(d.cfg.OpacityPercent==80 && Math.Abs(d.Opacity-0.8)<0.001,"default window opacity");
             var workArea=Screen.PrimaryScreen.WorkingArea;
             Check(d.StartPosition==FormStartPosition.Manual && d.Right==workArea.Right-14 && d.Top==workArea.Top+14,"default top-right position");
+            d.DockBottomRight();
+            Check(d.Right==workArea.Right-14 && d.Bottom==workArea.Bottom-14,"bottom-right reset");
+            d.DockRight();
             Check(json.Deserialize<Config>("{}").OpacityPercent==80,"legacy opacity default");
             Check(ClampOpacity(0)==40 && ClampOpacity(140)==100 && ClampOpacity(60)==60,"opacity bounds");
             Check(d.cfg.SizePercent==100 && json.Deserialize<Config>("{}").SizePercent==100,"window size defaults");
