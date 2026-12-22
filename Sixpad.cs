@@ -28,22 +28,7 @@ public class Config {
  private static Page Layout(string name,params Slot[] keys){return new Page{Name=name,Keys=keys};}
  public static Config Create(){
    var c=new Config();
-   c.Pages.Add(Layout("Daily",
-     new Slot("ChatGPT"),new Slot("Task Manager"),new Slot{Label="LoL",Action="League of Legends",Value=""},
-     new Slot{Label="To Greek",Action="Translate to Greek",Value=""},new Slot{Label="Codex",Action="Codex desktop",Value=""},new Slot("Discord"),
-     Prompt("Summarize","Summarize the following material clearly. Include the main points and any important caveats."),
-     Prompt("Rewrite","Rewrite the following text in a clear, professional style while preserving its meaning."),
-     Prompt("Explain","Explain the following material in plain language, including any necessary background."),
-     Prompt("To Greek","Translate the following text into natural Greek. Preserve the meaning and tone."),
-     Prompt("To English","Translate the following text into natural English. Preserve the meaning and tone."),
-     new Slot{Label="Web search",Action="Search selection",Value=""},
-     Prompt("Draft reply","Draft a concise, helpful reply to the following message. Match its context and tone."),
-     Prompt("Fix grammar","Correct spelling and grammar in the following text while preserving the original voice."),
-     Prompt("Shorten","Make the following text more concise without losing important information."),
-     Prompt("Extract tasks","Extract actionable tasks, owners and deadlines from the following material. Flag missing details."),
-     Prompt("Brainstorm","Brainstorm practical ideas for the following topic. Group them by feasibility."),
-     Prompt("Explain error","Explain the following error, likely causes and practical troubleshooting steps.")
-   ));
+   c.Pages.Add(CreateDailyPage());
    c.Pages.Add(Layout("Research",
      Prompt("Research topic","Investigate the following topic. Use credible sources and distinguish verified facts from uncertainty."),
      Prompt("Fact-check","Fact-check the following claims. Cite reliable sources and identify unsupported claims."),
@@ -63,6 +48,53 @@ public class Config {
      Prompt("Draft notes","Organize the following material into concise notes with headings and action items.")
    ));
    return c;
+ }
+ internal static Page CreateLegacyDailyPage(){
+   return Layout("Daily",
+     new Slot("ChatGPT"),new Slot("Task Manager"),new Slot{Label="LoL",Action="League of Legends",Value=""},
+     new Slot{Label="To Greek",Action="Translate to Greek",Value=""},new Slot{Label="Codex",Action="Codex desktop",Value=""},new Slot("Discord"),
+     Prompt("Summarize","Summarize the following material clearly. Include the main points and any important caveats."),
+     Prompt("Rewrite","Rewrite the following text in a clear, professional style while preserving its meaning."),
+     Prompt("Explain","Explain the following material in plain language, including any necessary background."),
+     Prompt("To Greek","Translate the following text into natural Greek. Preserve the meaning and tone."),
+     Prompt("To English","Translate the following text into natural English. Preserve the meaning and tone."),
+     new Slot{Label="Web search",Action="Search selection",Value=""},
+     Prompt("Draft reply","Draft a concise, helpful reply to the following message. Match its context and tone."),
+     Prompt("Fix grammar","Correct spelling and grammar in the following text while preserving the original voice."),
+     Prompt("Shorten","Make the following text more concise without losing important information."),
+     Prompt("Extract tasks","Extract actionable tasks, owners and deadlines from the following material. Flag missing details."),
+     Prompt("Brainstorm","Brainstorm practical ideas for the following topic. Group them by feasibility."),
+     Prompt("Explain error","Explain the following error, likely causes and practical troubleshooting steps.")
+   );
+ }
+ internal static Page CreateDailyPage(){
+   var page=CreateLegacyDailyPage();
+   page.Keys[2]=new Slot("VSCode");
+   page.Keys[3]=new Slot("Firefox");
+   page.Keys[6]=new Slot("Print screen");
+   page.Keys[7]=new Slot("Record screen");
+   page.Keys[8]=new Slot{Label="LoL",Action="League of Legends",Value=""};
+   page.Keys[9]=new Slot("VirtualBox");
+   page.Keys[12]=new Slot("Shut down");
+   page.Keys[13]=new Slot("Lock");
+   page.Keys[14]=new Slot("Sleep");
+   page.Keys[15]=new Slot("Restart");
+   return page;
+ }
+ internal bool UpgradeDefaultDaily(){
+   var previous=CreateLegacyDailyPage();
+   var updated=CreateDailyPage();
+   var daily=Pages.FirstOrDefault(p=>p.Name=="Daily");
+   if(daily==null||daily.Keys.Length!=18)return false;
+   bool changed=false;
+   foreach(int index in new[]{2,3,6,7,8,9,12,13,14,15}){
+     Slot current=daily.Keys[index],old=previous.Keys[index];
+     if(current.Label==old.Label&&current.Action==old.Action&&current.Value==old.Value){
+       daily.Keys[index]=updated.Keys[index];
+       changed=true;
+     }
+   }
+   return changed;
  }
 }
 internal sealed class GuidePalette {
@@ -124,11 +156,12 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
  [DllImport("user32.dll")] static extern void keybd_event(byte k,byte scan,uint flags,UIntPtr info);
  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+ [DllImport("user32.dll",SetLastError=true)] static extern bool LockWorkStation();
  [DllImport("user32.dll")] static extern bool ReleaseCapture();
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
- {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Record screen",new[]{91,16,82}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|VSCode|Firefox|VirtualBox|Shut down|Lock|Sleep|Restart|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -143,6 +176,11 @@ partial class Deck:Form {
  if(c.Pad!=null && !c.Pad.Valid())throw new Exception("Invalid keypad mapping."); foreach(var p in c.Pages)foreach(var s in p.Keys)if(s.Action=="Shortcut")Parse(s.Value);}
  public Deck(bool test){
  cfg=!test && File.Exists(file)?json.Deserialize<Config>(File.ReadAllText(file)):Config.Create();Validate(cfg);
+ if(!test&&File.Exists(file)&&cfg.UpgradeDefaultDaily()){
+   try{WriteSettings(cfg);}
+   catch(IOException e){MessageBox.Show("Updated Daily profile loaded, but saving failed: "+e.Message,"Sixpad");}
+   catch(UnauthorizedAccessException e){MessageBox.Show("Updated Daily profile loaded, but saving failed: "+e.Message,"Sixpad");}
+ }
  cfg.OpacityPercent=ClampOpacity(cfg.OpacityPercent);
  cfg.SizePercent=ClampWindowSize(cfg.SizePercent);
  cfg.Theme=GuidePalette.Normalize(cfg.Theme);
@@ -195,7 +233,7 @@ partial class Deck:Form {
  };
  menu.Items.Add(themes);
  menu.Items.Add("Keypad RGB…",null,(s,e)=>EditLighting());
- menu.Items.Add("Reset to top right",null,(s,e)=>{DockRight();Show();});
+ menu.Items.Add("Reset to bottom right",null,(s,e)=>{DockBottomRight();Show();});
  menu.Items.Add("Exit",null,(s,e)=>Close());
  tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Show();
  Shown+=(s,e)=>{DockRight();listening=KeyboardInput.Listen(Handle); Bind();};FormClosed+=(s,e)=>{tick.Stop();Unbind();if(listening)KeyboardInput.Listen(IntPtr.Zero);tray.Dispose();};
@@ -266,6 +304,10 @@ partial class Deck:Form {
    }catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
  }
  void DockRight(){var r=Screen.PrimaryScreen.WorkingArea;Location=new Point(r.Right-Width-14,r.Top+14);}
+ void DockBottomRight(){
+   var area=Screen.PrimaryScreen.WorkingArea;
+   Location=new Point(Math.Max(area.Left,area.Right-Width-14),Math.Max(area.Top,area.Bottom-Height-14));
+ }
  void Box(Graphics g,int x,int y,int w,int h,Color c){
  using(var path=new GraphicsPath())using(var b=new SolidBrush(c)){
  int d=14;path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);path.AddArc(x+w-d,y+h-d,d,d,0,90);path.AddArc(x,y+h-d,d,d,90,90);path.CloseFigure();g.FillPath(b,path);}}
@@ -422,6 +464,27 @@ partial class Deck:Form {
      UserPath(Environment.SpecialFolder.CommonPrograms,@"Discord Inc\Discord.lnk"),
      UserPath(Environment.SpecialFolder.DesktopDirectory,"Discord.lnk"),
      UserPath(Environment.SpecialFolder.LocalApplicationData,@"Discord\Discord.exe"));break;
+ case "VSCode":
+   LaunchInstalled("Visual Studio Code",
+     UserPath(Environment.SpecialFolder.Programs,@"Visual Studio Code\Visual Studio Code.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Visual Studio Code\Visual Studio Code.lnk"),
+     UserPath(Environment.SpecialFolder.LocalApplicationData,@"Programs\Microsoft VS Code\Code.exe"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Microsoft VS Code\Code.exe"));break;
+ case "Firefox":
+   LaunchInstalled("Firefox",
+     UserPath(Environment.SpecialFolder.Programs,"Firefox.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,"Firefox.lnk"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Mozilla Firefox\firefox.exe"),
+     UserPath(Environment.SpecialFolder.ProgramFilesX86,@"Mozilla Firefox\firefox.exe"));break;
+ case "VirtualBox":
+   LaunchInstalled("Oracle VirtualBox",
+     UserPath(Environment.SpecialFolder.Programs,@"Oracle VirtualBox\Oracle VirtualBox.lnk"),
+     UserPath(Environment.SpecialFolder.CommonPrograms,@"Oracle VirtualBox\Oracle VirtualBox.lnk"),
+     UserPath(Environment.SpecialFolder.ProgramFiles,@"Oracle\VirtualBox\VirtualBox.exe"));break;
+ case "Shut down":case "Restart":
+   Process.Start(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),s.Action=="Shut down"?"/s /t 0":"/r /t 0");break;
+ case "Lock":if(!LockWorkStation())throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());break;
+ case "Sleep":if(!Application.SetSuspendState(PowerState.Suspend,false,false))throw new Exception("Windows could not enter sleep.");break;
  case "Browser":Process.Start("https://www.google.com/");break;
  case "Downloads":Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));break;
  case "Shortcut":Chord(Parse(s.Value));break;

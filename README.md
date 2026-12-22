@@ -16,7 +16,7 @@ Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET 
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
 5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
 
-To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To restore the original window position after dragging it, select **Reset to top right** in the tray menu.
+To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To move the window to the bottom-right corner, select **Reset to bottom right** in the tray menu. It still opens at the top-right at startup.
 
 ### Build from source
 
@@ -40,22 +40,24 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - **Launch app** accepts an existing Windows executable or shortcut (`.exe` or `.lnk`). Installed Start Menu shortcuts preserve application-specific launch arguments.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
 
-### Daily tap buttons
+### Daily buttons
 
-![Sixpad v1.0.0 Daily profile](Sixpad.png)
+![Sixpad Daily profile](Sixpad.png)
 
-| Button | Action |
-|---|---|
-| 01 | ChatGPT |
-| 02 | Task Manager |
-| 03 | LoL (League of Legends desktop client) |
-| 04 | To Greek (copy selected text, auto-detect source language and prefill Greek translation) |
-| 05 | Codex (installed desktop app) |
-| 06 | Discord (installed desktop app) |
+| Button | Tap | Double tap | Hold |
+|---|---|---|---|
+| 01 | ChatGPT | Print screen | Shut down |
+| 02 | Task Manager | Record screen | Lock |
+| 03 | VSCode | LoL | Sleep |
+| 04 | Firefox | VirtualBox | Restart |
+| 05 | Codex | To English | Brainstorm |
+| 06 | Discord | Web search | Explain error |
 
-League of Legends, Codex and Discord require their respective installed Windows apps. Sixpad looks for their installed launchers at runtime. If the launcher is unavailable, choose **Launch app** in Edit and select the correct `.exe` or `.lnk` for your PC.
+VSCode, Firefox, VirtualBox, League of Legends, Codex and Discord launch their locally installed Windows apps. If a launcher is unavailable, choose **Launch app** in Edit and select the correct executable or shortcut.
 
-Existing `profiles.json` files retain their saved bindings during an upgrade. To adopt a new default button without losing your personalized mappings, edit that button in your existing profile.
+**Record screen** opens the Windows Snipping Tool video selection (Win+Shift+R). Select a region to start recording. Hold the designated power buttons to shut down, lock, suspend or restart Windows. Save open work before shutdown or restart.
+
+Existing `profiles.json` files upgrade unchanged Daily slots to the new defaults while preserving personalized bindings.
 
 ![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)
 
