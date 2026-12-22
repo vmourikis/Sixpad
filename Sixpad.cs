@@ -128,7 +128,7 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
  {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|ChatGPT|Copy + AI|AI prompt|Search selection|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
@@ -347,7 +347,7 @@ partial class Deck:Form {
  if(s.Action=="Shortcut")Parse(s.Value);
  if(s.Action=="AI prompt"&&String.IsNullOrWhiteSpace(s.Value))throw new Exception("Enter an AI instruction.");
  if(s.Action=="Website"&&(!Uri.TryCreate(s.Value,UriKind.Absolute,out u)||(u.Scheme!="https"&&u.Scheme!="http")))throw new Exception("Enter a full https:// address.");
- if(s.Action=="Launch app"&&(!Path.IsPathRooted(s.Value)||!File.Exists(s.Value)||!s.Value.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)))throw new Exception("Choose an existing .exe file.");}
+ if(s.Action=="Launch app"&&(!Path.IsPathRooted(s.Value)||!File.Exists(s.Value)||!(s.Value.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||s.Value.EndsWith(".lnk",StringComparison.OrdinalIgnoreCase))))throw new Exception("Choose an existing .exe or .lnk file.");}
  string CaptureSelection(){
    uint before=GetClipboardSequenceNumber();
    Chord(Commands["Copy"]);
@@ -361,6 +361,15 @@ partial class Deck:Form {
  }
  internal static string ComposePrompt(string instruction,string selection){
    return String.IsNullOrWhiteSpace(selection)?instruction.Trim():instruction.Trim()+"\r\n\r\n"+selection;
+ }
+ internal static string ComposeTranslationUrl(string selection){
+   const string url="https://translate.google.com/?sl=auto&tl=el&op=translate";
+   const int maxUrlLength=8000;
+   if(String.IsNullOrWhiteSpace(selection)||selection.Length>maxUrlLength)return url;
+   try{
+     string withText=url+"&text="+Uri.EscapeDataString(selection);
+     return withText.Length<=maxUrlLength?withText:url;
+   }catch(UriFormatException){return url;}
  }
  static void SetClipboardText(string text){
    for(int attempt=0;attempt<10;attempt++){
@@ -385,6 +394,7 @@ partial class Deck:Form {
    break;
  case "ChatGPT":Process.Start("https://chatgpt.com/");break;
  case "Translate":Process.Start("https://translate.google.com/");break;
+ case "Translate to Greek":Process.Start(ComposeTranslationUrl(CaptureSelection()));break;
  case "Browser":Process.Start("https://www.google.com/");break;
  case "Downloads":Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));break;
  case "Shortcut":Chord(Parse(s.Value));break;
@@ -421,7 +431,7 @@ partial class Deck:Form {
  var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
  bool busy=false;Page p=null;Slot slot=null;
  Action refresh=()=>{busy=true;slot=p.Keys[list.SelectedIndex];action.SelectedItem=slot.Action;label.Text=slot.Label;val.Text=slot.Value;
- string a=slot.Action;hint.Text=a=="Shortcut"?"Shortcut (e.g. Ctrl+Shift+S)":a=="Launch app"?"Application path":a=="Website"?"Website address":a=="Type text"?"Plain text (stored in profiles.json)":a=="AI prompt"?"Instruction (selection added automatically)":"";
+ string a=slot.Action;hint.Text=a=="Shortcut"?"Shortcut (e.g. Ctrl+Shift+S)":a=="Launch app"?"Application or shortcut path":a=="Website"?"Website address":a=="Type text"?"Plain text (stored in profiles.json)":a=="AI prompt"?"Instruction (selection added automatically)":"";
  val.Multiline=a=="AI prompt";val.Height=a=="AI prompt"?62:27;val.ScrollBars=a=="AI prompt"?ScrollBars.Vertical:ScrollBars.None;
  val.Visible=hint.Text!="";browse.Visible=a=="Launch app";busy=false;};
  profiles.SelectedIndexChanged+=(s,e)=>{if(busy)return;p=c.Pages[profiles.SelectedIndex];name.Text=p.Name;apps.Text=p.Apps;if(list.SelectedIndex<0)list.SelectedIndex=start;refresh();};
@@ -431,7 +441,7 @@ partial class Deck:Form {
  label.TextChanged+=(s,e)=>{if(!busy)slot.Label=label.Text;};
  val.TextChanged+=(s,e)=>{if(!busy)slot.Value=val.Text;};
  action.SelectedIndexChanged+=(s,e)=>{if(busy)return;slot.Label=slot.Action=action.Text;slot.Value="";refresh();};
- browse.Click+=(s,e)=>{using(var d=new OpenFileDialog{Filter="Applications|*.exe"})if(d.ShowDialog(f)==DialogResult.OK)val.Text=d.FileName;};
+ browse.Click+=(s,e)=>{using(var d=new OpenFileDialog{Filter="Applications and shortcuts|*.exe;*.lnk"})if(d.ShowDialog(f)==DialogResult.OK)val.Text=d.FileName;};
  add.Click+=(s,e)=>{var q=json.Deserialize<Page>(json.Serialize(p));q.Name="Profile "+(c.Pages.Count+1);q.Apps="";c.Pages.Add(q);profiles.Items.Add(q.Name);profiles.SelectedIndex=c.Pages.Count-1;};
  save.Click+=(s,e)=>{try{
  c.Automatic=auto.Checked;c.Hardware=hw.Checked;c.Startup=startup.Checked;c.Rotary=rotary.Checked;c.ReverseRotary=reverse.Checked;

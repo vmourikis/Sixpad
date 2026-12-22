@@ -34,6 +34,8 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - The default **Daily** and **Research** profiles focus on AI, translation, web search and workflow actions. Use the knob to switch between them.
 - **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
 - **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
+- **Translate to Greek** copies the current selection and opens Google Translate with automatic source-language detection and Greek as the target. Short selections are prefilled. Longer selections remain copied for pasting into the translation tab.
+- **Launch app** accepts an existing Windows executable or shortcut (`.exe` or `.lnk`). Installed Start Menu shortcuts preserve application-specific launch arguments.
 - Settings live in profiles.json beside the executable. Keep the folder writable. Text snippets are stored in plain text, so avoid storing secrets.
 
 ![Sixpad color themes: Mint, Ocean, Violet, Amber, Rose and Light](Themes.png)

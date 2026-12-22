@@ -58,6 +58,16 @@ partial class Deck {
             Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||k.Action=="Dictate"),"no ordinary shortcuts in default profiles");
             Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
             Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
+            string translate="https://translate.google.com/?sl=auto&tl=el&op=translate";
+            string selected="Bonjour & γειά\r\nhello";
+            Check(ComposeTranslationUrl(selected)==translate+"&text="+Uri.EscapeDataString(selected),"Greek translation with encoded selected text");
+            Check(ComposeTranslationUrl("")==translate,"Greek translation without selection");
+            Check(ComposeTranslationUrl(new string('α',8000))==translate,"long translation retains clipboard without truncating the URL");
+            string shortcut=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+".lnk");
+            try{
+                System.IO.File.WriteAllBytes(shortcut,new byte[0]);
+                CheckSlot(new Slot{Label="Test",Action="Launch app",Value=shortcut});
+            }finally{if(System.IO.File.Exists(shortcut))System.IO.File.Delete(shortcut);}
             var originalSize=d.ClientSize;
             var originalScale=d.GuideScale;
             d.cfg.SizePercent=75;d.ResizeGuide();
