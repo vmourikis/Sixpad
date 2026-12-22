@@ -2,13 +2,15 @@
 
 A floating Windows shortcut guide for a six-key macro pad. Click a button to use it with the foreground app, or learn six distinct keyboard keys from a connected keypad.
 
+This edition includes the Trading profile and is published as [v0.3.0](https://github.com/vmourikis/Sixpad/releases/tag/v0.3.0). The [Research edition v1.0.0](https://github.com/vmourikis/Sixpad/releases/tag/v1.0.0) is also available. Keep the two editions in separate writable folders to retain their respective profiles, and exit Sixpad before switching editions.
+
 ![Sixpad animated showcase showing profile switching, gesture previews, opacity and scaling](Showcase.gif)
 
 ## Installation
 
 Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET Framework 4.x.
 
-1. Open the [latest release](https://github.com/vmourikis/Sixpad/releases/latest) and download the `Sixpad-windows.zip` asset.
+1. Open the [Trading release v0.3.0](https://github.com/vmourikis/Sixpad/releases/tag/v0.3.0) and download the `Sixpad-windows.zip` asset.
 2. Extract the ZIP to a writable folder, such as a Sixpad folder in Documents.
 3. Double-click `Sixpad.exe`. The shortcut guide opens in the top-right corner of your primary monitor.
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
@@ -53,11 +55,11 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 
 League of Legends, Codex and Discord require their respective installed Windows apps. Sixpad looks for their installed launchers at runtime. If the launcher is unavailable, choose **Launch app** in Edit and select the correct `.exe` or `.lnk` for your PC.
 
-Existing `profiles.json` files retain personalized mappings during an upgrade. In v1.0.0, an unchanged legacy Research profile is upgraded automatically to Trading. Customized Research profiles and their app associations are preserved.
+Existing `profiles.json` files retain personalized bindings when upgrading to the Trading edition. An unchanged legacy Research profile is upgraded automatically to Trading. Customized Research profiles and their app associations are preserved.
 
 ### Trading profile
 
-![Sixpad v1.0.0 Trading profile](Trading.png)
+![Sixpad v0.3.0 Trading profile](Trading.png)
 
 For share traders and investors, Trading gives quick access to charts, research, calendars and structured research prompts.
 
