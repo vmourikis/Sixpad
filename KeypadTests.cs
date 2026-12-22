@@ -148,12 +148,14 @@ partial class Deck {
             tap();d.SelectPad(IntPtr.Zero);Check(d.pending[0]==0,"disconnect cancels tap");
             devices[1].Handle=(IntPtr)3;d.SelectPad(d.cfg.Pad.Find(devices));
             Check(d.activePad==(IntPtr)3,"reconnect");
-            d.Change(0);d.TurnRotary(6);Check(d.page==1,"knob next");
-            d.TurnRotary(7);Check(d.page==0,"knob previous");
-            d.TurnRotary(7);Check(d.page==d.cfg.Pages.Count-1,"knob profile wrap");
-            d.cfg.ReverseRotary=true;d.TurnRotary(7);Check(d.page==0,"knob reversal");
-            d.mode=0;d.TurnRotary(8);Check(d.mode==1,"knob press");
-            d.TurnRotary(8);d.TurnRotary(8);Check(d.mode==0,"knob mode wrap");
+            d.Change(0);d.TurnRotary(8);Check(d.page==1,"knob press next profile");
+            d.TurnRotary(8);Check(d.page==0,"knob press wraps");
+            d.TurnRotary(6);Check(d.brightnessSteps==1 && d.page==0,"clockwise brightness");
+            d.TurnRotary(7);Check(d.brightnessSteps==0 && d.page==0,"counterclockwise brightness");
+            d.cfg.ReverseRotary=true;d.TurnRotary(7);Check(d.brightnessSteps==1,"reverse brightness");
+            Check(KeypadLighting.NextBrightness(3,5)==4 && KeypadLighting.NextBrightness(2,-5)==1,"brightness clamps");
+            for(int keyIndex=0;keyIndex<6;keyIndex++)for(int gesture=0;gesture<3;gesture++)
+                Check(d.Hit(60+164*(keyIndex%3),83+130*(keyIndex/3)+31*gesture)==keyIndex+6*gesture,"all 18 hit targets");
             Console.WriteLine("Keypad tests passed");
         }
     }
