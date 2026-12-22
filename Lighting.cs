@@ -125,6 +125,27 @@ internal sealed class KeypadLighting : IDisposable {
         Request(20,3,(byte)(3*index),0,0,0,0,color.R,color.G,color.B);
     }
 
+    internal static int NextBrightness(int current,int delta){return Math.Max(1,Math.Min(4,current+delta));}
+    internal State AdjustBrightness(int delta){
+        State original=Read();
+        if(original.Mode==0)return original;
+        int next=NextBrightness(original.Brightness,delta);
+        if(next==original.Brightness)return original;
+        var updated=(byte[])original.Light.Clone();
+        updated[3]=(byte)next;
+        try{
+            WriteLight(updated);
+            State actual=Read();
+            if(actual.Mode!=original.Mode||actual.Brightness!=next||!actual.Table.SequenceEqual(original.Table))
+                throw new IOException("Brightness readback did not match.");
+            return actual;
+        }catch(Exception failure){
+            try{Restore(original);}
+            catch(Exception rollback){throw new IOException(failure.Message+" Could not verify restoration: "+rollback.Message,failure);}
+            throw;
+        }
+    }
+
     internal State Apply(Color[] colors,int brightness,bool off){
         if(colors==null || colors.Length!=6 || brightness<1 || brightness>4)
             throw new ArgumentException("Select six colors and a brightness from 1 to 4.");
@@ -246,7 +267,41 @@ internal sealed class LightingForm : Form {
 }
 
 partial class Deck {
+    int brightnessSteps;
+    long brightnessDue,brightnessFeedbackUntil;
+    bool brightnessBusy;
+    string brightnessFeedback;
+
+    void QueueBrightness(int delta){
+        brightnessSteps=Math.Max(-4,Math.Min(4,brightnessSteps+delta));
+        brightnessDue=time.ElapsedMilliseconds+120;
+    }
+    void UpdateBrightness(long now){
+        if(brightnessFeedback!=null&&now>=brightnessFeedbackUntil){
+            brightnessFeedback=null;Invalidate();
+        }
+        if(brightnessBusy||brightnessSteps==0||now<brightnessDue)return;
+        int steps=brightnessSteps;
+        brightnessSteps=0;brightnessBusy=true;
+        System.Threading.ThreadPool.QueueUserWorkItem(_=>{
+            string feedback;
+            try{
+                using(var device=KeypadLighting.Open()){
+                    var state=device.AdjustBrightness(steps);
+                    feedback=state.Mode==0?"RGB off":"RGB brightness "+state.Brightness+"/4";
+                }
+            }catch(Exception){feedback="RGB unavailable";}
+            try{
+                BeginInvoke(new Action(()=>{
+                    brightnessBusy=false;brightnessFeedback=feedback;
+                    brightnessFeedbackUntil=time.ElapsedMilliseconds+2200;Invalidate();
+                }));
+            }catch(InvalidOperationException){}
+        });
+    }
     void EditLighting(){
+        if(brightnessBusy){MessageBox.Show("Wait for the brightness change to finish, then reopen Keypad RGB.","Sixpad");return;}
+        brightnessSteps=0;
         if(editing)return;
         editing=true;Unbind();Hide();
         try{

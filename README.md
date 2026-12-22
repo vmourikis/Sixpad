@@ -29,11 +29,11 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Drag the title to move the guide. The minus button hides it. Use the tray icon to restore it or exit.
 - Right-click the Sixpad tray icon and choose **Window opacity** to set transparency from 40% to 100%. The default is 80%. Choose **Window size** in the same menu to scale the guide between 60% and 150%. Both choices are saved.
 - Choose **Color theme** from the tray menu for Mint, Ocean, Violet, Amber, Rose or Light. Use **Custom accent** to choose your own accent color. Sixpad adjusts low-contrast accents for readability.
-- Choose Tap, Double tap or Hold to preview and click the corresponding action.
+- Each of the six tiles shows Tap, 2× (double tap) and Hold together. Click a row to invoke its action, or right-click it to edit that gesture.
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
-- The default **Daily** and **Research** profiles focus on application launching, AI, translation, web search and workflow actions. Use the knob to switch between them.
+- The default **Daily** and **Research** profiles focus on application launching, AI, translation, web search and workflow actions. Press the knob to switch between them.
 - **AI prompt** actions copy the current selection, prepend the assigned instruction, and open ChatGPT. Paste the prepared prompt and submit it yourself. Without a selection, Sixpad prepares the instruction alone.
 - **Web search** opens a Google search for selected text, or the Google homepage if no text is selected. Use it when you intend to search that text online.
 - **Translate to Greek** copies the current selection and opens Google Translate with automatic source-language detection and Greek as the target. Short selections are prefilled. Longer selections remain copied for pasting into the translation tab.
@@ -78,7 +78,7 @@ Use **Forget keypad** to remove the mapping. The optional **Enable F13–F18** s
 
 ## Rotary knob
 
-For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob switches profiles (F19–F21)**. Rotation cycles through profiles and pressing cycles through the three gesture previews. Use **Reverse knob direction** if the physical rotation is reversed.
+For a programmable rotary encoder, assign clockwise to F19, counterclockwise to F20, and the press to F21 in the keypad configurator. In Edit, enable **Knob: brightness / profile (F19–F21)**. Press the knob to cycle profiles. On the G-LRA k6_n1, turn clockwise to raise physical RGB brightness and counterclockwise to lower it (levels 1–4). Brightness changes preserve the current lighting effect and colors. Use **Reverse knob direction** if needed. If RGB lighting is off, enable it in Keypad RGB.
 
 ## Physical keypad RGB
 

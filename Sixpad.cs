@@ -164,7 +164,7 @@ partial class Deck:Form {
  static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|VSCode|Firefox|VirtualBox|Shut down|Lock|Sleep|Restart|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
- Config cfg; int page,mode,hover=-1,flash=-1; long until; float scale;
+ Config cfg; int page,hover=-1,flash=-1; long until; float scale;
  GuidePalette palette;
  NotifyIcon tray; Timer tick=new Timer(); Stopwatch time=Stopwatch.StartNew();
  bool editing,registered,rotaryRegistered; IntPtr last; long check;
@@ -281,7 +281,7 @@ partial class Deck:Form {
  }
  static int ClampWindowSize(int percent){return Math.Max(60,Math.Min(150,percent));}
  float GuideScale {get{return scale*cfg.SizePercent/100f;}}
- Size GuideSize(){return new Size((int)Math.Round(354*GuideScale),(int)Math.Round(254*GuideScale));}
+ Size GuideSize(){return new Size((int)Math.Round(510*GuideScale),(int)Math.Round(330*GuideScale));}
  void ResizeGuide(){
    var area=Screen.FromRectangle(Bounds).WorkingArea;
    int right=Right;
@@ -316,30 +316,68 @@ partial class Deck:Form {
  using(var b=new SolidBrush(c))using(var fmt=new StringFormat{Alignment=center?StringAlignment.Center:StringAlignment.Near,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
  g.DrawString(s,f,b,new RectangleF(x,y,w,22),fmt);}
  void Draw(Graphics g){
- g.Clear(palette.Background);g.ScaleTransform(GuideScale,GuideScale);g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
- var p=cfg.Pages[page];var tile=palette.Tile;var accent=palette.Accent;var muted=palette.Muted;
- g.DrawIcon(Icon,new Rectangle(10,9,24,24));
- Txt(g,"Sixpad",39,10,75,16,palette.Text,true);
- Txt(g,"‹",112,9,24,21,muted,true,true);Txt(g,p.Name,137,10,104,14,accent,true,true);Txt(g,"›",242,9,24,21,muted,true,true);
- Txt(g,"Edit",270,10,45,13,muted,true,true);Txt(g,"–",317,9,26,18,muted,true,true);
- string[] labels={"Tap","Double tap","Hold"};
- for(int i=0;i<3;i++){int x=12+i*112;Box(g,x,43,106,28,i==mode?accent:tile);Txt(g,labels[i],x,46,106,12,i==mode?palette.SelectedText:muted,true,true);}
- for(int i=0;i<6;i++){int x=12+i%3*112,y=80+i/3*70;
- Box(g,x,y,106,63,i==flash?palette.Flash:i==hover?palette.Hover:tile);
- Txt(g,"0"+(i+1),x+8,y+1,36,11,accent,true);
- Txt(g,p.Keys[i+6*mode].Label,x+3,y+25,100,14,palette.Text,true,true);}
- Txt(g,PadStatus,13,224,130,12,muted);
- Txt(g,"Set up keypad  ›",194,224,150,13,accent,true,true);
+   g.Clear(palette.Background);
+   g.ScaleTransform(GuideScale,GuideScale);
+   g.SmoothingMode=SmoothingMode.AntiAlias;
+   g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+   var profile=cfg.Pages[page];
+   var accent=palette.Accent;
+   var muted=palette.Muted;
+   g.DrawIcon(Icon,new Rectangle(10,9,24,24));
+   Txt(g,"Sixpad",39,10,105,16,palette.Text,true);
+   Txt(g,"‹",160,9,30,21,muted,true,true);
+   Txt(g,profile.Name,192,10,126,15,accent,true,true);
+   Txt(g,"›",320,9,30,21,muted,true,true);
+   Txt(g,"Edit",390,10,58,13,muted,true,true);
+   Txt(g,"–",471,9,28,18,muted,true,true);
+   string[] gestures={"Tap","2×","Hold"};
+   for(int key=0;key<6;key++){
+     int x=12+key%3*164,y=45+key/3*130;
+     Box(g,x,y,158,124,palette.Tile);
+     Txt(g,"0"+(key+1),x+9,y+2,36,13,accent,true);
+     for(int gesture=0;gesture<3;gesture++){
+       int index=key+gesture*6;
+       int row=y+26+gesture*31;
+       if(index==flash||index==hover)
+         Box(g,x+3,row,152,29,index==flash?palette.Flash:palette.Hover);
+       Txt(g,gestures[gesture],x+8,row+3,35,11,muted,true);
+       Txt(g,profile.Keys[index].Label,x+45,row+3,109,13,palette.Text,true);
+     }
+   }
+   Txt(g,PadStatus,13,303,145,12,muted);
+   Txt(g,brightnessFeedback??"Turn: RGB · Press: profile",161,303,215,12,muted,false,true);
+   Txt(g,"Set up keypad ›",380,303,120,13,accent,true,true);
  }
  protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}
- int Hit(int x,int y){x-=12;y-=80;return x>=0&&y>=0&&x<336&&y<140&&x%112<106&&y%70<63?x/112+3*(y/70):-1;}
- protected override void OnMouseMove(MouseEventArgs e){int i=Hit((int)(e.X/GuideScale),(int)(e.Y/GuideScale));if(i!=hover){hover=i;Invalidate();}Cursor=i>=0 || (e.Y/GuideScale>=218 && e.X/GuideScale>=194)?Cursors.Hand:Cursors.Default;}
+ int Hit(int x,int y){
+   x-=12;y-=45;
+   if(x<0||y<0||x>=492||y>=260||x%164>=158||y%130>=124)return -1;
+   int localY=y%130-26;
+   if(localY<0||localY>=93)return -1;
+   int gesture=localY/31;
+   int key=x/164+3*(y/130);
+   return key+6*gesture;
+ }
+ protected override void OnMouseMove(MouseEventArgs e){
+   int x=(int)(e.X/GuideScale),y=(int)(e.Y/GuideScale),i=Hit(x,y);
+   if(i!=hover){hover=i;Invalidate();}
+   Cursor=i>=0||(y>=302&&x>=380)?Cursors.Hand:Cursors.Default;
+ }
  protected override void OnMouseLeave(EventArgs e){hover=-1;Invalidate();}
  protected override void OnMouseDown(MouseEventArgs e){
- int x=(int)(e.X/GuideScale),y=(int)(e.Y/GuideScale),i=Hit(x,y);
- if(i>=0){if(e.Button==MouseButtons.Right)Edit(i+6*mode);else if(e.Button==MouseButtons.Left)Fire(i+6*mode);}
- else if(y>=218 && x>=194)SetupPad(); else if(y<41){if(x<110){ReleaseCapture();SendMessage(Handle,161,2,0);}else if(x<137)Change(page-1);else if(x<267)Change(page+1);else if(x<316)Edit(0);else Hide();}
- else if(y<73&&x>=12&&x<348){mode=(x-12)/112;Invalidate();}}
+   int x=(int)(e.X/GuideScale),y=(int)(e.Y/GuideScale),i=Hit(x,y);
+   if(i>=0){
+     if(e.Button==MouseButtons.Right)Edit(i);
+     else if(e.Button==MouseButtons.Left)Fire(i);
+   }else if(y>=302&&x>=380)SetupPad();
+   else if(y<41){
+     if(x<155){ReleaseCapture();SendMessage(Handle,161,2,0);}
+     else if(x<192)Change(page-1);
+     else if(x<356)Change(page+1);
+     else if(x>=390&&x<456)Edit(0);
+     else if(x>=465)Hide();
+   }
+ }
  void Change(int n){page=(n+cfg.Pages.Count)%cfg.Pages.Count;flash=-1;Invalidate();}
  void Unbind(){if(rotaryRegistered){for(int i=6;i<9;i++)UnregisterHotKey(Handle,100+i);rotaryRegistered=false;}for(int i=0;i<6;i++){if(registered)UnregisterHotKey(Handle,100+i);down[i]=pending[i]=0;held[i]=false;}registered=false;}
  void Bind(){Unbind();if(listening)Detect(IntPtr.Zero);if(cfg.Hardware){for(int i=0;i<6;i++)if(!RegisterHotKey(Handle,100+i,0x4000,(uint)(124+i))){
@@ -356,9 +394,9 @@ partial class Deck:Form {
  }
  Invalidate();}
  void TurnRotary(int key){
-   if(key==8){mode=(mode+1)%3;Invalidate();return;}
+   if(key==8){Change(page+1);return;}
    int direction=key==6?1:-1;
-   Change(page+(cfg.ReverseRotary?-direction:direction));
+   QueueBrightness(cfg.ReverseRotary?-direction:direction);
  }
  protected override void WndProc(ref Message m){
  if(listening && m.Msg==0xFE)Detect(m.WParam.ToInt32()==1 ? m.LParam : IntPtr.Zero);
@@ -370,7 +408,7 @@ partial class Deck:Form {
  }
  base.WndProc(ref m);}
  void UpdateKeys(){
- if(editing)return;long now=time.ElapsedMilliseconds;
+ if(editing)return;long now=time.ElapsedMilliseconds;UpdateBrightness(now);
  if(flash>=0&&now>=until){flash=-1;Invalidate();}
  if(registered || activePad!=IntPtr.Zero)for(int i=0;i<6;i++){
  if(down[i]>0){
@@ -431,7 +469,7 @@ partial class Deck:Form {
    }
  }
  void Fire(int i){
- var s=cfg.Pages[page].Keys[i];flash=i%6;until=time.ElapsedMilliseconds+240;Invalidate();
+ var s=cfg.Pages[page].Keys[i];flash=i;until=time.ElapsedMilliseconds+240;Invalidate();
  try{CheckSlot(s);if(Commands.ContainsKey(s.Action)){Chord(Commands[s.Action]);return;}
  switch(s.Action){
  case "Next profile":Change(page+1);break;case "Previous":Change(page-1);break;case "Edit keys":Edit(i);break;
@@ -515,7 +553,7 @@ partial class Deck:Form {
  var auto=Add(f,new CheckBox{Text="Auto profiles",Checked=c.Automatic},20,385,146,30);
  var hw=Add(f,new CheckBox{Text="Enable F13–F18",Checked=c.Hardware},182,385,168,30);
  var startup=Add(f,new CheckBox{Text="Start with Windows",Checked=c.Startup},360,385,193,30);
- var rotary=Add(f,new CheckBox{Text="Knob switches profiles (F19–F21)",Checked=c.Rotary},20,420,300,30);
+ var rotary=Add(f,new CheckBox{Text="Knob: brightness / profile (F19–F21)",Checked=c.Rotary},20,420,300,30);
  var reverse=Add(f,new CheckBox{Text="Reverse knob direction",Checked=c.ReverseRotary},340,420,210,30);
  var save=Add(f,new Button{Text="Save changes"},293,458,136,36);
  var cancel=Add(f,new Button{Text="Cancel",DialogResult=DialogResult.Cancel},438,458,112,36);f.CancelButton=cancel;
@@ -554,8 +592,8 @@ partial class Deck:Form {
  if(test){
  var copy=json.Deserialize<Config>(json.Serialize(d.cfg));Validate(copy);
  if(Parse("Ctrl+Shift+S")[2]!=83)throw new Exception("Shortcut");
- for(int n=0;n<6;n++)if(d.Hit(60+112*(n%3),111+70*(n/3))!=n)throw new Exception("Hit test");
- for(int n=0;n<copy.Pages.Count;n++){d.Change(n);for(int m=0;m<3;m++){d.mode=m;using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==0&&m==0)b.Save(args[1]);}}}
+ for(int k=0;k<6;k++)for(int g=0;g<3;g++)if(d.Hit(60+164*(k%3),83+130*(k/3)+31*g)!=k+6*g)throw new Exception("Hit test");
+ for(int n=0;n<copy.Pages.Count;n++){d.Change(n);using(var b=new Bitmap(d.Width,d.Height))using(var g=Graphics.FromImage(b)){d.Draw(g);if(n==0)b.Save(args[1]);}}
  return 0;}
  Application.Run(d);}}
  return 0;}catch(Exception e){if(test)Console.Error.WriteLine(e);else MessageBox.Show(e.Message,"Sixpad");return 1;}}
