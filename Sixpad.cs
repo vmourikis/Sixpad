@@ -59,10 +59,13 @@ public class Config {
    page.Keys[7]=new Slot("Record screen");
    page.Keys[8]=new Slot{Label="LoL",Action="League of Legends",Value=""};
    page.Keys[9]=new Slot("VirtualBox");
+   page.Keys[11]=new Slot{Label="To Greek",Action="Translate to Greek",Value=""};
    page.Keys[12]=new Slot("Shut down");
    page.Keys[13]=new Slot("Lock");
    page.Keys[14]=new Slot("Sleep");
    page.Keys[15]=new Slot("Restart");
+   page.Keys[16]=new Slot{Label="Ask Codex",Action="Copy + Codex",Value=""};
+   page.Keys[17]=new Slot("Screen + AI");
    return page;
  }
  internal bool UpgradeDefaultDaily(){
@@ -71,7 +74,7 @@ public class Config {
    var daily=Pages.FirstOrDefault(p=>p.Name=="Daily");
    if(daily==null||daily.Keys.Length!=18)return false;
    bool changed=false;
-   foreach(int index in new[]{2,3,6,7,8,9,12,13,14,15}){
+   foreach(int index in new[]{2,3,6,7,8,9,11,12,13,14,15,16,17}){
      Slot current=daily.Keys[index],old=previous.Keys[index];
      if(current.Label==old.Label&&current.Action==old.Action&&current.Value==old.Value){
        daily.Keys[index]=updated.Keys[index];
@@ -192,13 +195,16 @@ partial class Deck:Form {
  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,int a,int b);
  static Dictionary<string,int[]> Commands=new Dictionary<string,int[]>{
  {"Dictate",new[]{91,72}},{"Snip",new[]{91,16,83}},{"Clipboard",new[]{91,86}},{"Explorer",new[]{91,69}},{"Task view",new[]{91,9}},{"Print screen",new[]{44}},{"Record screen",new[]{91,16,82}},{"Paste plain",new[]{17,16,86}},{"Mute",new[]{173}},{"Settings",new[]{91,73}},{"Paste",new[]{17,86}},{"Desktop",new[]{91,68}},{"Copy",new[]{17,67}},{"New tab",new[]{17,84}},{"Select all",new[]{17,65}},{"Undo",new[]{17,90}},{"Redo",new[]{17,89}},{"Save",new[]{17,83}},{"Find",new[]{17,70}},{"Cut",new[]{17,88}},{"Save as",new[]{17,16,83}},{"Replace",new[]{17,72}},{"Prev track",new[]{177}},{"Play / pause",new[]{179}},{"Next track",new[]{176}},{"Quieter",new[]{174}},{"Louder",new[]{175}}};
- static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|VSCode|Firefox|VirtualBox|Shut down|Lock|Sleep|Restart|Calculator|Stock quote|Stock news|Stock financials|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
+ static string[] Actions=Commands.Keys.Concat("Browser|Downloads|Translate|Translate to Greek|ChatGPT|Copy + AI|Copy + Codex|Screen + AI|AI prompt|Search selection|Task Manager|League of Legends|Codex desktop|Discord|VSCode|Firefox|VirtualBox|Shut down|Lock|Sleep|Restart|Calculator|Stock quote|Stock news|Stock financials|Next profile|Previous|Edit keys|Shortcut|Website|Launch app|Type text|Disabled".Split('|')).OrderBy(s=>s).ToArray();
  static string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.json");
  static JavaScriptSerializer json=new JavaScriptSerializer();
  Config cfg; int page,hover=-1,flash=-1; long until; float scale;
  GuidePalette palette;
  NotifyIcon tray; Timer tick=new Timer(); Stopwatch time=Stopwatch.StartNew();
- bool editing,registered,rotaryRegistered; IntPtr last; long check;
+ bool editing,registered,rotaryRegistered;
+ uint screenAiClipboard;
+ long screenAiDeadline,screenAiNoticeUntil;
+ string screenAiNotice; IntPtr last; long check;
  long[] down=new long[6],pending=new long[6]; bool[] held=new bool[6];
  protected override bool ShowWithoutActivation {get{return true;}}
  protected override CreateParams CreateParams{get{var p=base.CreateParams;p.ExStyle|=0x08000000|0x80;return p;}}
@@ -381,7 +387,7 @@ partial class Deck:Form {
      }
    }
    Txt(g,PadStatus,13,303,145,12,muted);
-   Txt(g,brightnessFeedback??"Turn: screen · Press: profile",161,303,215,12,muted,false,true);
+   Txt(g,screenAiNotice??brightnessFeedback??"Turn: screen · Press: profile",161,303,215,12,muted,false,true);
    Txt(g,"Set up keypad ›",380,303,120,13,accent,true,true);
  }
  protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics);}
@@ -444,7 +450,7 @@ partial class Deck:Form {
  }
  base.WndProc(ref m);}
  void UpdateKeys(){
- if(editing)return;long now=time.ElapsedMilliseconds;UpdateBrightness(now);
+ if(editing)return;long now=time.ElapsedMilliseconds;UpdateBrightness(now);UpdateScreenAi(now);
  if(flash>=0&&now>=until){flash=-1;Invalidate();}
  if(registered || activePad!=IntPtr.Zero)for(int i=0;i<6;i++){
  if(down[i]>0){
@@ -510,12 +516,42 @@ partial class Deck:Form {
      catch(System.Runtime.InteropServices.ExternalException){if(attempt==9)throw;System.Threading.Thread.Sleep(30);}
    }
  }
+ void StartScreenAi(){
+   screenAiClipboard=GetClipboardSequenceNumber();
+   screenAiDeadline=time.ElapsedMilliseconds+60000;
+   screenAiNotice="Select a screen region…";
+   screenAiNoticeUntil=screenAiDeadline;
+   Invalidate();
+   Chord(Commands["Snip"]);
+ }
+ void UpdateScreenAi(long now){
+   if(screenAiDeadline!=0){
+     if(now>=screenAiDeadline){
+       screenAiDeadline=0;screenAiNotice=null;Invalidate();
+     }else if(GetClipboardSequenceNumber()!=screenAiClipboard){
+       bool hasImage=false;
+       try{hasImage=Clipboard.ContainsImage();}
+       catch(System.Runtime.InteropServices.ExternalException){}
+       if(hasImage){
+         screenAiDeadline=0;
+         screenAiNotice="Screenshot ready to paste";
+         screenAiNoticeUntil=now+3500;Invalidate();
+         try{Process.Start("https://chatgpt.com/");}
+         catch(Exception e){MessageBox.Show(e.Message,"Sixpad");}
+       }
+     }
+   }else if(screenAiNotice!=null&&now>=screenAiNoticeUntil){
+     screenAiNotice=null;Invalidate();
+   }
+ }
  void Fire(int i){
  var s=cfg.Pages[page].Keys[i];flash=i;until=time.ElapsedMilliseconds+240;Invalidate();
  try{CheckSlot(s);if(Commands.ContainsKey(s.Action)){Chord(Commands[s.Action]);return;}
  switch(s.Action){
  case "Next profile":Change(page+1);break;case "Previous":Change(page-1);break;case "Edit keys":Edit(i);break;
  case "Copy + AI":CaptureSelection();goto case "ChatGPT";
+ case "Copy + Codex":CaptureSelection();goto case "Codex desktop";
+ case "Screen + AI":StartScreenAi();break;
  case "AI prompt":SetClipboardText(ComposePrompt(s.Value,CaptureSelection()));goto case "ChatGPT";
  case "Search selection":
    string query=CaptureSelection().Trim();

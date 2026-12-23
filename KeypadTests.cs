@@ -65,6 +65,8 @@ partial class Deck {
             Check(d.cfg.Pages[0].Keys.Skip(6).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Print screen","Record screen","League of Legends","VirtualBox"}),"Daily double tap");
             Check(d.cfg.Pages[0].Keys.Skip(12).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Shut down","Lock","Sleep","Restart"}),"Daily hold power controls");
             Check(Commands["Record screen"].SequenceEqual(new[]{91,16,82}),"screen recording shortcut");
+            Check(d.cfg.Pages[0].Keys[11].Action=="Translate to Greek","Daily double tap Greek translation");
+            Check(d.cfg.Pages[0].Keys[16].Action=="Copy + Codex" && d.cfg.Pages[0].Keys[17].Action=="Screen + AI","Daily hold AI workflows");
             foreach(var slot in d.cfg.Pages[0].Keys)CheckSlot(slot);
             var priorDaily=Config.Create();
             priorDaily.Pages[0]=Config.CreateLegacyDailyPage();
@@ -73,6 +75,7 @@ partial class Deck {
             Check(priorDaily.UpgradeDefaultDaily(),"upgrade default Daily slots");
             Check(priorDaily.Pages[0].Keys[2].Label=="Custom game" && priorDaily.Pages[0].Keys[4].Label=="My Codex","preserve customized slots");
             Check(priorDaily.Pages[0].Keys[3].Action=="Firefox" && priorDaily.Pages[0].Keys[12].Action=="Shut down","upgrade changed default slots");
+            Check(priorDaily.Pages[0].Keys[11].Action=="Translate to Greek" && priorDaily.Pages[0].Keys[16].Action=="Copy + Codex" && priorDaily.Pages[0].Keys[17].Action=="Screen + AI","upgrade old AI actions");
             Check(!priorDaily.UpgradeDefaultDaily(),"idempotent Daily upgrade");
             Check(d.cfg.Pages[2].Name=="Trading" && d.cfg.Pages[2].Keys.Length==18,"default Trading profile");
             Check(d.cfg.Pages[2].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"Charts","Stock quote","Screener","Earnings","Market news","Calculator"}),"Trading tap labels");

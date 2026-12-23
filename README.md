@@ -50,10 +50,12 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 | 02 | Task Manager | Record screen | Lock |
 | 03 | VSCode | LoL | Sleep |
 | 04 | Firefox | VirtualBox | Restart |
-| 05 | Codex | To English | Brainstorm |
-| 06 | Discord | Web search | Explain error |
+| 05 | Codex | To English | Ask Codex |
+| 06 | Discord | To Greek | Screen + AI |
 
 VSCode, Firefox, VirtualBox, League of Legends, Codex and Discord launch their locally installed Windows apps. If a launcher is unavailable, choose **Launch app** in Edit and select the correct executable or shortcut.
+
+**Ask Codex** copies selected text and opens the installed Codex app for you to paste it. **Screen + AI** opens the Windows screen snipping selection, waits for the captured image, then opens ChatGPT. Paste the screenshot and submit it yourself.
 
 **Record screen** opens the Windows Snipping Tool video selection (Win+Shift+R). Select a region to start recording. Hold the designated power buttons to shut down, lock, suspend or restart Windows. Save open work before shutdown or restart.
 
