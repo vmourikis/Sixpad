@@ -56,12 +56,15 @@ partial class Deck {
                     Check(GuidePalette.Contrast(colors.Accent,colors.Background)>=4.5,"accent background contrast "+theme);
                     Check(GuidePalette.Contrast(colors.Accent,colors.Tile)>=4.5,"accent tile contrast "+theme);
                     Check(GuidePalette.Contrast(colors.Accent,colors.Flash)>=4.5,"flash contrast "+theme);
+                    Check(colors.GestureColors.Distinct().Count()==3,"distinct gesture colors "+theme);
+                    foreach(var color in colors.GestureColors)
+                        Check(new[]{colors.Tile,colors.Hover,colors.Flash}.All(bg=>GuidePalette.Contrast(color,bg)>=4.5),"gesture contrast "+theme);
                     Check(GuidePalette.Contrast(colors.SelectedText,colors.Accent)>=4.5,"selected text contrast "+theme);
                 }
             }
             Check(d.cfg.Pages.Select(p=>p.Name).SequenceEqual(new[]{"Daily","Research","Trading"}) && d.cfg.Pages[0].Keys[0].Action=="ChatGPT","focused default profiles");
-            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex","Discord"}),"default Daily tap labels");
-            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Task Manager","VSCode","Firefox","Codex desktop","Discord"}),"default Daily tap actions");
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"ChatGPT","File Explorer","VSCode","Firefox","Codex","Discord"}),"default Daily tap labels");
+            Check(d.cfg.Pages[0].Keys.Take(6).Select(k=>k.Action).SequenceEqual(new[]{"ChatGPT","Explorer","VSCode","Firefox","Codex desktop","Discord"}),"default Daily tap actions");
             Check(d.cfg.Pages[0].Keys.Skip(6).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Print screen","Record screen","League of Legends","VirtualBox"}),"Daily double tap");
             Check(d.cfg.Pages[0].Keys.Skip(12).Take(4).Select(k=>k.Action).SequenceEqual(new[]{"Shut down","Lock","Sleep","Restart"}),"Daily hold power controls");
             Check(Commands["Record screen"].SequenceEqual(new[]{91,16,82}),"screen recording shortcut");
@@ -76,6 +79,7 @@ partial class Deck {
             Check(priorDaily.Pages[0].Keys[2].Label=="Custom game" && priorDaily.Pages[0].Keys[4].Label=="My Codex","preserve customized slots");
             Check(priorDaily.Pages[0].Keys[3].Action=="Firefox" && priorDaily.Pages[0].Keys[12].Action=="Shut down","upgrade changed default slots");
             Check(priorDaily.Pages[0].Keys[11].Action=="Translate to Greek" && priorDaily.Pages[0].Keys[16].Action=="Copy + Codex" && priorDaily.Pages[0].Keys[17].Action=="Screen + AI","upgrade old AI actions");
+            Check(priorDaily.Pages[0].Keys[1].Action=="Explorer","upgrade Daily 02 tap");
             Check(!priorDaily.UpgradeDefaultDaily(),"idempotent Daily upgrade");
             Check(d.cfg.Pages[2].Name=="Trading" && d.cfg.Pages[2].Keys.Length==18,"default Trading profile");
             Check(d.cfg.Pages[2].Keys.Take(6).Select(k=>k.Label).SequenceEqual(new[]{"Charts","Stock quote","Screener","Earnings","Market news","Calculator"}),"Trading tap labels");
@@ -98,7 +102,7 @@ partial class Deck {
             tradingOnly.Pages.RemoveAt(1);
             var trading=tradingOnly.Pages[1];
             Check(tradingOnly.EnsureCoreProfiles() && tradingOnly.Pages[1].Name=="Research" && tradingOnly.Pages[2]==trading,"add Research to Trading edition");
-            Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||new[]{"Dictate","Print screen","Record screen"}.Contains(k.Action)),"only requested shortcut actions in defaults");
+            Check(d.cfg.Pages.SelectMany(p=>p.Keys).All(k=>!Commands.ContainsKey(k.Action)||new[]{"Explorer","Dictate","Print screen","Record screen"}.Contains(k.Action)),"only requested shortcut actions in defaults");
             Check(ComposePrompt("Summarize","Example")=="Summarize\r\n\r\nExample","AI prompt with selected text");
             Check(ComposePrompt("Summarize","")=="Summarize","AI prompt without selection");
             string translate="https://translate.google.com/?sl=auto&tl=el&op=translate";

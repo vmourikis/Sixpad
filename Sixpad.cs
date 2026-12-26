@@ -53,6 +53,7 @@ public class Config {
  }
  internal static Page CreateDailyPage(){
    var page=CreateLegacyDailyPage();
+   page.Keys[1]=new Slot("Explorer"){Label="File Explorer"};
    page.Keys[2]=new Slot("VSCode");
    page.Keys[3]=new Slot("Firefox");
    page.Keys[6]=new Slot("Print screen");
@@ -74,7 +75,7 @@ public class Config {
    var daily=Pages.FirstOrDefault(p=>p.Name=="Daily");
    if(daily==null||daily.Keys.Length!=18)return false;
    bool changed=false;
-   foreach(int index in new[]{2,3,6,7,8,9,11,12,13,14,15,16,17}){
+   foreach(int index in new[]{1,2,3,6,7,8,9,11,12,13,14,15,16,17}){
      Slot current=daily.Keys[index],old=previous.Keys[index];
      if(current.Label==old.Label&&current.Action==old.Action&&current.Value==old.Value){
        daily.Keys[index]=updated.Keys[index];
@@ -133,19 +134,27 @@ public class Config {
 }
 internal sealed class GuidePalette {
     internal readonly Color Background,Tile,Hover,Flash,Text,Muted,Accent,SelectedText;
+    internal readonly Color[] GestureColors;
     internal static readonly string[] Names={"Mint","Ocean","Violet","Amber","Rose","Light"};
 
     GuidePalette(Color background,Color tile,Color hover,Color text,Color muted,Color accent) {
         Background=background;Tile=tile;Hover=hover;Text=text;Muted=muted;
         Color target=Contrast(Color.White,background)>Contrast(Color.Black,background)?Color.White:Color.Black;
+        Accent=ReadableColor(accent,target);
+        Flash=Mix(tile,Accent,0.12);
+        SelectedText=Contrast(Color.White,Accent)>Contrast(Color.Black,Accent)?Color.White:Color.Black;
+        GestureColors=new[]{Color.Turquoise,Color.SkyBlue,Color.Gold}
+            .Select(color=>ReadableColor(color,target)).ToArray();
+    }
+
+    Color ReadableColor(Color accent,Color target) {
         for(int i=0;i<20;i++) {
-            Color flash=Mix(tile,accent,0.12);
-            if(Contrast(accent,background)>=4.5 && Contrast(accent,tile)>=4.5 &&
-               Contrast(accent,hover)>=4.5 && Contrast(accent,flash)>=4.5)break;
+            Color flash=Flash.IsEmpty?Mix(Tile,accent,0.12):Flash;
+            if(Contrast(accent,Background)>=4.5 && Contrast(accent,Tile)>=4.5 &&
+               Contrast(accent,Hover)>=4.5 && Contrast(accent,flash)>=4.5)break;
             accent=Mix(accent,target,0.20);
         }
-        Accent=accent;Flash=Mix(tile,accent,0.12);
-        SelectedText=Contrast(Color.White,Accent)>Contrast(Color.Black,Accent)?Color.White:Color.Black;
+        return accent;
     }
 
     internal static string Normalize(string name) {
@@ -382,8 +391,8 @@ partial class Deck:Form {
        int row=y+26+gesture*31;
        if(index==flash||index==hover)
          Box(g,x+3,row,152,29,index==flash?palette.Flash:palette.Hover);
-       Txt(g,gestures[gesture],x+8,row+3,35,11,muted,true);
-       Txt(g,profile.Keys[index].Label,x+45,row+3,109,13,palette.Text,true);
+       Txt(g,gestures[gesture],x+8,row+3,35,11,palette.GestureColors[gesture],true);
+       Txt(g,profile.Keys[index].Label,x+45,row+3,109,13,palette.GestureColors[gesture],true);
      }
    }
    Txt(g,PadStatus,13,303,145,12,muted);

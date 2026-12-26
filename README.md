@@ -47,7 +47,7 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 | Button | Tap | Double tap | Hold |
 |---|---|---|---|
 | 01 | ChatGPT | Print screen | Shut down |
-| 02 | Task Manager | Record screen | Lock |
+| 02 | File Explorer | Record screen | Lock |
 | 03 | VSCode | LoL | Sleep |
 | 04 | Firefox | VirtualBox | Restart |
 | 05 | Codex | To English | Ask Codex |
