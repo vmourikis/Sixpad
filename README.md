@@ -16,6 +16,10 @@ Sixpad is a portable Windows application. It runs on Windows 10 or 11 with .NET 
 4. Right-click the Sixpad system tray icon to adjust window size or opacity and open settings.
 5. Connect a programmable keypad and follow the setup steps below. Mouse-clickable shortcuts are available immediately.
 
+**Updating an existing installation**
+
+Exit Sixpad from the tray, replace Sixpad.exe with the downloaded copy and restart it. Keep profiles.json beside the executable to retain your settings.
+
 To start Sixpad when you sign in, open **Edit** and select **Start with Windows**, then save. To move the window to the bottom-right corner, select **Reset to bottom right** in the tray menu. Sixpad also opens at the bottom-right at startup.
 
 ### Build from source
@@ -29,7 +33,7 @@ To start Sixpad when you sign in, open **Edit** and select **Start with Windows*
 - Drag the title to move the guide. The minus button hides it. Use the tray icon to restore it or exit.
 - Right-click the Sixpad tray icon and choose **Window opacity** to set transparency from 40% to 100%. The default is 80%. Choose **Window size** in the same menu to scale the guide between 60% and 150%. Both choices are saved.
 - Choose **Color theme** from the tray menu for Mint, Ocean, Violet, Amber, Rose or Light. Use **Custom accent** to choose your own accent color. Sixpad adjusts low-contrast accents for readability.
-- Each of the six tiles shows Tap, 2× (double tap) and Hold together. Click a row to invoke its action, or right-click it to edit that gesture.
+- Each tile uses teal for **Tap**, blue for **2×** (double tap) and amber for **Hold**. Both the gesture and its action use the same color. Click a row to invoke its action, or right-click it to edit that gesture.
 - Use the arrows to switch profiles. Right-click a button to edit it. Duplicate a profile to make a new layout.
 - For automatic switching, add comma-separated process names without .exe to a profile and enable Auto profiles.
 - **Copy + AI** copies selected text and opens ChatGPT. Paste and send manually.
@@ -59,7 +63,7 @@ VSCode, Firefox, VirtualBox, League of Legends, Codex and Discord launch their l
 
 **Record screen** opens the Windows Snipping Tool video selection (Win+Shift+R). Select a region to start recording. Hold the designated power buttons to shut down, lock, suspend or restart Windows. Save open work before shutdown or restart.
 
-Existing profiles.json files upgrade unchanged Daily slots to the new defaults and add any missing core profiles. Personalized mappings and app associations are preserved.
+Daily 02 Tap opens File Explorer (Win+E). Sixpad automatically replaces the old default Task Manager action. If you assigned Task Manager through **Launch app**, right-click the Tap row and select **Explorer**. Sixpad also updates other unchanged Daily defaults and adds missing core profiles. Personalized mappings and app associations are preserved.
 
 ### Research profile
 
